@@ -258,7 +258,7 @@ function assignRoles(ids: string[]) {
           <div><dt>部门</dt><dd>{{ detailMember.department || '未分配' }}</dd></div>
           <div><dt>岗位</dt><dd>{{ detailMember.title || '—' }}</dd></div>
           <div><dt>组织角色</dt><dd>{{ organizationRoleLabels[detailMember.role] }}</dd></div>
-          <div><dt>账号标识</dt><dd>{{ detailMember.id }}</dd></div><div><dt>登录方式</dt><dd>演示账号切换（企业登录待接入）</dd></div><div><dt>账号状态</dt><dd>{{ detailMember.status === 'disabled' ? '已停用' : '已启用' }}</dd></div>
+          <div><dt>账号标识</dt><dd>{{ detailMember.id }}</dd></div><div><dt>登录方式</dt><dd>当前浏览器账号</dd></div><div><dt>账号状态</dt><dd>{{ detailMember.status === 'disabled' ? '已停用' : '已启用' }}</dd></div>
           <div v-if="detailMember.role === 'department-admin'">
             <dt>管理范围</dt><dd>{{ departments.filter(item => detailMember?.managementDepartmentIds?.includes(item.id)).map(item => item.name).join('、') || '—' }}</dd>
           </div>

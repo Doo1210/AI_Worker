@@ -73,8 +73,20 @@ export const connectorCatalog: readonly ConnectorCatalogEntry[] = [
   ...discoveryConnectorExamples.map(({ id, type, name, description, connectionId }) => ({ id, type, name, description, connectionId })),
 ]
 
-export type AssetType = Resource['type'] | '工作台' | '连接器'
-export type AssetKind = 'resource' | 'workbench' | 'connector'
+export type AssetType = Resource['type'] | '工作台' | '连接器' | '能力扩展'
+export type AssetKind = 'resource' | 'workbench' | 'connector' | 'extension'
+
+export const assetUsageGuidance: Record<AssetType, string> = {
+  模型: '在助理配置中选择模型，供会话理解与内容生成使用。',
+  技能: '在助理配置中绑定技能，助理可按该技能的指令处理对应任务。',
+  工具: '在助理配置中绑定工具，用于查询、计算或处理任务所需的数据。',
+  MCP: '在助理配置中选择 MCP 服务，使用所需的工具和数据能力。',
+  知识: '在助理配置中绑定知识库，用于查找业务资料并在回答时引用。',
+  可调用服务: '在助理配置中选择服务，用于执行服务支持的业务操作。',
+  工作台: '可从资产库的「我的」或工作区侧栏打开，并在同一入口继续处理业务。',
+  连接器: '开通后可在「我的」查看接入方式和当前账号可见的连接状态。',
+  能力扩展: '开通后可从资产库侧栏或「能力扩展 → 我的」打开对应目录。',
+}
 
 export interface DiscoverableAsset {
   id: string
@@ -83,6 +95,14 @@ export interface DiscoverableAsset {
   name: string
   description: string
 }
+
+export const capabilityExtensionCatalog = [
+  { id: 'knowledge', kind: 'extension', type: '能力扩展', name: '知识引擎', description: '集中浏览和维护可用的知识库，为助理提供可引用的资料。' },
+  { id: 'ontology', kind: 'extension', type: '能力扩展', name: '本体引擎', directoryName: '本体', description: '用实体、属性与关系组织业务知识，统一对象之间的关联。' },
+  { id: 'workflow', kind: 'extension', type: '能力扩展', name: '工作流', directoryName: '工作流', description: '将资料处理、审核和发布组织成可重复的流程。' },
+] as const satisfies readonly (DiscoverableAsset & { directoryName?: string })[]
+
+export const capabilityExtensionDirectories = capabilityExtensionCatalog.filter(item => 'directoryName' in item)
 
 export const assetRequestStatus = { pending: '审核中', approved: '已通过', rejected: '未通过' } as const
 
@@ -105,6 +125,10 @@ export const demoWorkbenchIds = new Set([
 
 export function isDemoWorkbench(asset: Pick<DiscoverableAsset, 'kind' | 'id'>) {
   return asset.kind === 'workbench' && demoWorkbenchIds.has(asset.id)
+}
+
+export function isDemoAsset(asset: Pick<DiscoverableAsset, 'kind' | 'id'>) {
+  return asset.kind === 'extension' || isDemoWorkbench(asset)
 }
 
 const sampleDiscoverableAssets = new Set([

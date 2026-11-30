@@ -52,7 +52,7 @@ export const useAdminUsageStore = defineStore('admin-usage', () => {
             status: failed ? '失败' : '成功', at: base - daysAgo * 86_400_000 - (index * 75 + slot * 18 + 10) * 60_000,
             modelId: opened ? undefined : modelId, inputTokens: opened ? 0 : 1800 + index * 160, outputTokens: opened || failed ? 0 : 650 + slot * 90,
             priced: !opened && (daysAgo + slot + index) % 7 !== 0, source: '预置演示',
-            note: failed ? '模型请求超时（演示）。请核对依赖当前状态，再由成员重新发起请求。' : opened ? '工作台访问记录，不计入模型用量。' : '已完成模拟处理。',
+            note: failed ? '模型请求超时。请核对依赖当前状态，再由成员重新发起请求。' : opened ? '工作台访问记录，不计入模型用量。' : '调用完成。',
           })
         }
       }

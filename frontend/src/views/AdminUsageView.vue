@@ -37,7 +37,7 @@ const amount = (value: number) => '¥' + value.toFixed(4)
       <details class="admin-model-note"><summary>查看估算口径</summary><p>示例单价为输入 ¥2／百万 Token，输出 ¥3／百万 Token。未计价请求单独展示，真实计量待接入。</p></details>
       <dl class="admin-metrics"><div class="panel"><dt>模型请求</dt><dd>{{ rows.filter(item => item.modelId).length }}</dd></div><div class="panel"><dt>Token 用量</dt><dd>{{ totals.tokens.toLocaleString('zh-CN') }}</dd></div><div class="panel"><dt>估算费用</dt><dd>{{ amount(totals.cost) }}</dd></div><div class="panel"><dt>未计价请求</dt><dd>{{ totals.unpriced }}</dd></div></dl>
       <div class="admin-table-wrap"><table class="admin-data-table"><thead><tr><th>{{ group === 'model' ? '模型' : '能力' }}</th><th>运行记录</th><th>输入 Token</th><th>输出 Token</th><th>估算费用</th><th>未计价请求</th></tr></thead><tbody><tr v-for="item in groups" :key="item.id"><td>{{ item.name }}</td><td>{{ item.count }}</td><td>{{ item.input.toLocaleString('zh-CN') }}</td><td>{{ item.output.toLocaleString('zh-CN') }}</td><td class="admin-number">{{ amount(item.cost) }}</td><td>{{ item.unpriced }}</td></tr></tbody></table></div><el-empty v-if="!groups.length" description="所选范围内暂无用量" />
-      <div class="admin-actions"><span class="admin-demo">模拟计量 · 非结算账单</span></div>
+      <div class="admin-actions"><span class="admin-demo">仅供费用估算</span></div>
     </div>
   </section>
 </template>

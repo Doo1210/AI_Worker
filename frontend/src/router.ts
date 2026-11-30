@@ -1,6 +1,7 @@
 import type { Pinia } from 'pinia'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { adminCatalogs, adminCapabilityLink, catalogForType } from '@/adminCatalogs'
+import { useAssetAccessStore } from '@/stores/assetAccess'
 import { usePlatformStore } from '@/stores/platform'
 import { useOrganizationAdminStore } from '@/stores/organizationAdmin'
 
@@ -21,6 +22,9 @@ export function makeRouter(pinia: Pinia) {
       { path: '/work/resources', component: () => import('@/views/ResourcesView.vue') },
       { path: '/work/resources/workbenches', name: 'asset-workbenches', component: () => import('@/views/AssetDirectoryView.vue'), props: { directory: 'workbench' } },
       { path: '/work/resources/connectors', name: 'asset-connectors', component: () => import('@/views/AssetDirectoryView.vue'), props: { directory: 'connector' } },
+      { path: '/work/resources/extensions', name: 'asset-extensions', component: () => import('@/views/AssetExtensionsView.vue') },
+      { path: '/work/resources/detail/:kind(resource|workbench|connector|extension|ontology|workflow)/:id', name: 'asset-detail', component: () => import('@/views/AssetDetailView.vue') },
+      { path: '/work/resources/knowledge/:id(ontology|workflow)', name: 'asset-knowledge-extension', component: () => import('@/views/KnowledgeExtensionView.vue') },
       { path: '/work/resources/manage/:id?', name: 'resource-management', component: () => import('@/views/AdminView.vue') },
       { path: '/work/workbenches/manage/:id', redirect: to => ({ name: 'admin-workbenches', params: { id: to.params.id }, query: { tab: 'configuration' } }) },
       { path: '/work/workbenches/:id?', name: 'workbench', component: () => import('@/views/WorkbenchView.vue') },
@@ -66,6 +70,9 @@ export function makeRouter(pinia: Pinia) {
     }
 
     const store = usePlatformStore(pinia)
+    if (to.name === 'asset-knowledge-extension' && !useAssetAccessStore(pinia).hasAccess({ id: String(to.params.id), kind: 'extension' }, store.currentUser.id)) {
+      return { name: 'asset-extensions', query: { tab: 'discover' }, replace: true }
+    }
     if (to.name === 'personal-assistants' && 'configure' in to.query) {
       const { configure, ...query } = to.query
       if (typeof configure === 'string' && store.myAssistants.some(assistant => assistant.id === configure)) {
@@ -87,6 +94,9 @@ export function makeRouter(pinia: Pinia) {
       }
     }
     if (to.path.startsWith('/admin')) {
+      if (to.name === 'admin-scenario-runs' && !organization.canVisitAdmin('admin-scenario-runs')) {
+        return { path: organization.canOpenAdmin ? organization.adminHome : '/work/chat', replace: true }
+      }
       if (to.name === 'admin-employees' && !admin && !organization.canViewCapabilities && organization.myEmployeeMaintenance.size) {
         return { name: 'employee-management', params: { id: to.params.id }, replace: true }
       }

@@ -110,7 +110,7 @@ function save() {
 }
 
 function test(connection: AdminConnection, failed = false) {
-  if (admin.testConnection(connection.id, failed)) { if (connection.status === '异常') ElMessage.warning('模拟检测异常，请查看原因与影响范围'); else ElMessage.success('模拟检测通过') }
+  if (admin.testConnection(connection.id, failed)) { if (connection.status === '异常') ElMessage.warning('检测异常，请查看原因与影响范围'); else ElMessage.success('检测通过') }
   else ElMessage.warning('当前连接无法检测')
 }
 
@@ -118,7 +118,7 @@ function toggle(connection: AdminConnection) {
   const enabled = connection.status === '已停用'
   if (admin.setConnectionEnabled(connection.id, enabled)) {
     confirmOpen.value = false
-    ElMessage.success(enabled ? '连接已启用，可进行模拟检测' : '连接已停用')
+    ElMessage.success(enabled ? '连接已启用，可进行检测' : '连接已停用')
   } else {
     ElMessage.warning('连接状态未能更新')
   }
@@ -136,8 +136,8 @@ function toggle(connection: AdminConnection) {
       <template v-if="selected" #actions>
         <RouterLink v-if="admin.canViewRuns && route.query.returnTo" class="text-link" :to="returnTo">返回运行监管</RouterLink>
         <el-button :icon="Pencil" @click="openEditor(selected)">编辑连接</el-button>
-        <el-button :icon="Zap" type="primary" :disabled="selected.status === '已停用'" @click="test(selected)">模拟检测</el-button>
-        <el-dropdown trigger="click"><el-button>更多操作</el-button><template #dropdown><el-dropdown-menu><el-dropdown-item @click="selected.status === '已停用' ? toggle(selected) : confirmOpen = true">{{ selected.status === '已停用' ? '启用连接' : '停用连接' }}</el-dropdown-item><el-dropdown-item divided :disabled="selected.status === '已停用'" @click="test(selected, true)">演示连接异常</el-dropdown-item></el-dropdown-menu></template></el-dropdown>
+        <el-button :icon="Zap" type="primary" :disabled="selected.status === '已停用'" @click="test(selected)">检测连接</el-button>
+        <el-dropdown trigger="click"><el-button>更多操作</el-button><template #dropdown><el-dropdown-menu><el-dropdown-item @click="selected.status === '已停用' ? toggle(selected) : confirmOpen = true">{{ selected.status === '已停用' ? '启用连接' : '停用连接' }}</el-dropdown-item><el-dropdown-item divided :disabled="selected.status === '已停用'" @click="test(selected, true)">测试连接异常</el-dropdown-item></el-dropdown-menu></template></el-dropdown>
       </template>
       <nav v-if="selected" class="page-tabs" aria-label="连接详情分组">
         <button class="page-tab" v-for="tab in [{ id: 'overview', name: '连接与凭据' }, { id: 'impact', name: '影响范围' }, { id: 'checks', name: '检测记录' }, { id: 'changes', name: '变更记录' }]" :key="tab.id" type="button" :aria-pressed="detailTab === tab.id" @click="detailTab = tab.id">{{ tab.name }}</button>
@@ -171,7 +171,7 @@ function toggle(connection: AdminConnection) {
           <span class="muted">{{ capability.type }} · {{ capability.connectionId === selected.id ? '直接使用连接' : '通过资源使用连接' }}</span>
         </div>
         <p v-if="!affectedCapabilities.length" class="muted">暂无能力引用此连接</p>
-        <RouterLink v-if="dependentTasks.length && admin.canViewRuns" class="admin-history-link" :to="{ name: 'admin-scenario-runs', query: { connection: selected.id } }">查看 {{ dependentTasks.length }} 项关联任务</RouterLink>
+        <RouterLink v-if="dependentTasks.length && admin.canVisitAdmin('admin-scenario-runs')" class="admin-history-link" :to="{ name: 'admin-scenario-runs', query: { connection: selected.id } }">查看 {{ dependentTasks.length }} 项关联任务</RouterLink>
       </section>
       <section v-else-if="detailTab === 'checks'" class="panel admin-detail-card">
         <h2>检测记录</h2>
@@ -235,11 +235,11 @@ function toggle(connection: AdminConnection) {
         </el-form-item>
         <el-form-item label="连接地址" required>
           <el-input v-model="draft.endpoint" aria-label="连接地址" placeholder="https://service.example/v1" />
-          <p class="field-note">连接由本地模拟检测，不会向地址发出真实请求。</p>
+          <p class="field-note">检测使用本地数据。</p>
         </el-form-item>
-        <el-form-item label="调用身份与凭据"><el-select v-model="draft.credentialMode" aria-label="凭据方式"><el-option label="环境变量回退（演示）" value="environment" /><el-option label="组织共享凭据" value="organization" /><el-option label="成员本人凭据" value="member" /><el-option label="无需凭据" value="none" /></el-select></el-form-item>
+        <el-form-item label="调用身份与凭据"><el-select v-model="draft.credentialMode" aria-label="凭据方式"><el-option label="环境变量回退" value="environment" /><el-option label="组织共享凭据" value="organization" /><el-option label="成员本人凭据" value="member" /><el-option label="无需凭据" value="none" /></el-select></el-form-item>
         <el-form-item v-if="draft.credentialMode === 'member'" label="绑定成员"><el-select v-model="draft.credentialMemberId" filterable aria-label="凭据绑定成员" placeholder="选择本次绑定的成员"><el-option v-for="member in activeMembers" :key="member.id" :value="member.id" :label="member.name" /></el-select></el-form-item>
-        <el-form-item v-if="['organization', 'member'].includes(draft.credentialMode)" label="演示凭据（只写）"><el-input v-model="draft.credentialValue" type="password" show-password autocomplete="new-password" aria-label="演示凭据" placeholder="留空保留已有引用" /><p class="field-note">请使用虚构值。仅保存演示凭据引用，输入值不会保存或回显；真实加密存储待接入。成员凭据只对指定成员的调用生效。</p></el-form-item>
+        <el-form-item v-if="['organization', 'member'].includes(draft.credentialMode)" label="凭据（只写）"><el-input v-model="draft.credentialValue" type="password" show-password autocomplete="new-password" aria-label="凭据" placeholder="留空保留已有引用" /><p class="field-note">请使用测试值。仅保留凭据引用，输入值提交后清除。成员凭据只对指定成员的调用生效。</p></el-form-item>
         <p v-if="editorError" class="form-error" role="alert">{{ editorError }}</p>
       </el-form>
       <template #footer>

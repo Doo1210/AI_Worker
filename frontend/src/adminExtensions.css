@@ -42,3 +42,59 @@
 
 .admin-result-summary { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; padding: 0 2px var(--page-body-start, 8px); font-size: 14px; color: var(--muted); }
 
+.admin-mode {
+  --admin-control-border: #bac8e9;
+  --admin-header-surface: #f6f7f9;
+  --sidebar-width: 224px;
+}
+.admin-mode .shell-header {
+  --font-ui: 'Host Grotesk Variable', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  --text: #201f20;
+  --accent: #2e5bff;
+  --soft: #edf1ff;
+}
+.admin-mode .brand-mark { background: var(--accent); box-shadow: none; }
+.admin-mode .brand-glyph::after { background: var(--accent); }
+.admin-mode .brand-wordmark { color: var(--text); }
+.admin-mode .brand-badge { background: var(--soft); border-color: #dbe4ff; }
+.admin-mode .sidebar-scroll { padding-block: 18px; }
+.admin-navigation { display: grid; gap: 22px; }
+.admin-nav-heading {
+  margin: 0 0 6px;
+  padding-inline: 11px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 650;
+}
+.admin-navigation .side-link { min-height: 37px; }
+.admin-navigation .side-link.active { font-weight: 650; }
+.is-compact .admin-navigation { gap: 12px; }
+.is-compact .admin-nav-heading { display: none; }
+.is-compact .admin-nav-group + .admin-nav-group { padding-top: 12px; border-top: 1px solid var(--line); }
+@media (max-width: 700px) {
+  .admin-mode .brand-wordmark { display: inline; font-size: 15px; }
+  .admin-mode .brand-logo.has-badge { padding-right: 30px; }
+}
+.admin-mode .panel { box-shadow: none; }
+.admin-mode .el-table, .admin-mode .admin-data-table {
+  --el-table-header-bg-color: var(--admin-header-surface);
+  font-variant-numeric: tabular-nums;
+}
+.admin-mode .admin-data-table th { background: var(--admin-header-surface); }
+.admin-mode .el-tag { border-radius: var(--radius-pill); }
+.admin-mode .el-tag:not(.el-tag--dark).el-tag--success { --el-tag-text-color: #245c3b; }
+.admin-mode .el-tag:not(.el-tag--dark).el-tag--warning { --el-tag-text-color: #805000; }
+.admin-mode .el-tag:not(.el-tag--dark):is(.el-tag--danger, .el-tag--error) { --el-tag-text-color: #a1332b; }
+.admin-mode .el-tag:not(.el-tag--dark).el-tag--info { --el-tag-text-color: #4d5260; }
+body:has(.app-shell.admin-mode) :is(.el-dialog, .el-drawer) {
+  --el-dialog-border-radius: var(--radius-surface);
+  --el-dialog-box-shadow: 0 12px 40px #20253829;
+  --el-drawer-padding-primary: clamp(16px, 4vw, 24px);
+}
+body:has(.app-shell.admin-mode) :is(.el-dialog__title, .el-drawer__title) {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 650;
+}
+

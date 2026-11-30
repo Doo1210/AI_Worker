@@ -1,6 +1,6 @@
-import { computed } from 'vue'
+import { computed, reactive } from 'vue'
 import { defineStore } from 'pinia'
-import { connectorCatalog, isAssetDiscoverable, isDemoWorkbench, type AssetAccessRequest, type DiscoverableAsset } from '@/assetAccess'
+import { capabilityExtensionCatalog, connectorCatalog, isAssetDiscoverable, isDemoAsset, isDemoWorkbench, type AssetAccessRequest, type DiscoverableAsset } from '@/assetAccess'
 import { makeId, nowIso, usePlatformStore } from './platform'
 import { useOrganizationAdminStore } from './organizationAdmin'
 
@@ -12,6 +12,7 @@ const dedicatedConnectionIds = new Set(connectorCatalog.flatMap(connector => con
 export const useAssetAccessStore = defineStore('asset-access', () => {
   const platform = usePlatformStore()
   const organization = useOrganizationAdminStore()
+  const demoExtensionsByMember = reactive(new Map<string, Set<string>>())
   const capabilities = computed(() => new Map(organization.capabilities.map(item => [item.id, item])))
   const discoverableAssets = computed<DiscoverableAsset[]>(() => [
     ...platform.resources.flatMap((resource): DiscoverableAsset[] => {
@@ -25,13 +26,15 @@ export const useAssetAccessStore = defineStore('asset-access', () => {
       return [{ id: workbench.id, kind: 'workbench', type: '工作台', name: workbench.name, description: workbench.description }]
     }),
     ...connectorCatalog.map((item): DiscoverableAsset => ({ id: item.id, kind: 'connector', type: '连接器', name: item.name, description: item.description })),
+    ...capabilityExtensionCatalog,
   ])
   const listedAssets = computed(() => new Map(discoverableAssets.value.map(asset => [assetKey(asset), asset])))
   const myRequests = computed(() => {
     const latest = new Map<string, AssetAccessRequest>()
     for (const request of platform.assetAccessRequests) {
+      if (request.asset.kind === 'extension' || request.memberId !== platform.currentUser.id) continue
       const key = assetKey(request.asset)
-      if (request.memberId === platform.currentUser.id && !latest.has(key)) latest.set(key, request)
+      if (!latest.has(key)) latest.set(key, request)
     }
     return latest
   })
@@ -45,9 +48,9 @@ export const useAssetAccessStore = defineStore('asset-access', () => {
     }),
   ])
 
-  function hasConnectorApproval(connectorId: string, memberId: string) {
-    return platform.assetAccessRequests.some(request => request.memberId === memberId && request.asset.kind === 'connector'
-      && request.asset.id === connectorId && request.status === 'approved')
+  function hasApprovedRequest(asset: AssetReference, memberId: string) {
+    return platform.assetAccessRequests.some(request => request.memberId === memberId && request.asset.kind === asset.kind
+      && request.asset.id === asset.id && request.status === 'approved')
   }
 
   function connectionsForConnector(connectorId: string) {
@@ -67,15 +70,19 @@ export const useAssetAccessStore = defineStore('asset-access', () => {
 
   function connectorConnections(connectorId: string) {
     const memberId = platform.currentUser.id
-    const canSeeConnector = organization.canManagePlatform || hasConnectorApproval(connectorId, memberId)
+    const canSeeConnector = organization.canManagePlatform || hasApprovedRequest({ id: connectorId, kind: 'connector' }, memberId)
     return connectionsForConnector(connectorId).filter(connection => canSeeConnector || hasConnectionAccess(connection.id, memberId))
   }
 
   function hasAccess(asset: AssetReference, memberId: string) {
-    if (asset.kind !== 'connector') return capabilities.value.get(asset.id)?.memberIds.includes(memberId) ?? false
+    if (asset.kind === 'resource' || asset.kind === 'workbench') return capabilities.value.get(asset.id)?.memberIds.includes(memberId) ?? false
     const member = platform.users.find(user => user.id === memberId)
+    if (asset.kind === 'extension') {
+      return !!member && member.status !== 'disabled'
+        && (asset.id === 'knowledge' || demoExtensionsByMember.get(memberId)?.has(asset.id) === true)
+    }
     return member?.role === 'admin' || member?.role === 'platform-operator'
-      || hasConnectorApproval(asset.id, memberId)
+      || hasApprovedRequest(asset, memberId)
       || connectionsForConnector(asset.id).some(connection => hasConnectionAccess(connection.id, memberId))
   }
 
@@ -84,18 +91,26 @@ export const useAssetAccessStore = defineStore('asset-access', () => {
   }
 
   function canRequest(asset: AssetReference) {
-    return !isDemoWorkbench(asset) && listedAssets.value.has(assetKey(asset)) && platform.currentUser.status !== 'disabled'
+    return !isDemoAsset(asset) && listedAssets.value.has(assetKey(asset)) && platform.currentUser.status !== 'disabled'
       && !hasAccess(asset, platform.currentUser.id) && latestRequest(asset)?.status !== 'pending'
   }
 
-  function canAddWorkbenchShortcut(asset: AssetReference) {
-    return isDemoWorkbench(asset) && listedAssets.value.has(assetKey(asset)) && platform.currentUser.status !== 'disabled'
-      && !platform.workbenchNavigationItems.some(item => item.id === asset.id)
+  function canActivateDemo(asset: AssetReference) {
+    if (!isDemoAsset(asset) || !listedAssets.value.has(assetKey(asset)) || platform.currentUser.status === 'disabled') return false
+    return asset.kind === 'extension'
+      ? !hasAccess(asset, platform.currentUser.id)
+      : !platform.workbenchNavigationItems.some(item => item.id === asset.id)
   }
 
-  function addWorkbenchShortcut(asset: AssetReference) {
-    if (!canAddWorkbenchShortcut(asset)) return false
-    platform.rememberWorkbenchShortcut(asset.id)
+  function activateDemo(asset: AssetReference) {
+    if (!canActivateDemo(asset)) return false
+    if (asset.kind === 'extension') {
+      const memberId = platform.currentUser.id
+      const active = demoExtensionsByMember.get(memberId) ?? []
+      demoExtensionsByMember.set(memberId, new Set([...active, asset.id]))
+    } else {
+      platform.rememberWorkbenchShortcut(asset.id)
+    }
     return true
   }
 
@@ -113,6 +128,7 @@ export const useAssetAccessStore = defineStore('asset-access', () => {
   }
 
   function canReview(request: AssetAccessRequest) {
+    if (request.asset.kind === 'extension') return false
     if (organization.isAdmin) return true
     if (!organization.canVisitAdmin('admin-asset-requests') || request.asset.kind === 'connector') return false
     const member = platform.users.find(user => user.id === request.memberId)
@@ -133,7 +149,7 @@ export const useAssetAccessStore = defineStore('asset-access', () => {
       if (!listedAssets.value.has(assetKey(request.asset))) {
         return '该资产已停止开放申请或暂不可用。'
       }
-      if (request.asset.kind !== 'connector' && !hasAccess(request.asset, member.id)) {
+      if ((request.asset.kind === 'resource' || request.asset.kind === 'workbench') && !hasAccess(request.asset, member.id)) {
         const capabilityIds = [...organization.directCapabilityIds(member.id), request.asset.id]
         if (!organization.setMembersCapabilities([{ memberId: member.id, capabilityIds }])) return '授权未成功，请检查人员和资产权限。'
       }
@@ -142,5 +158,5 @@ export const useAssetAccessStore = defineStore('asset-access', () => {
     return ''
   }
 
-  return { discoveryEntries, reviewQueue, latestRequest, hasAccess, hasConnectorAccess, connectorConnections, canRequest, canAddWorkbenchShortcut, addWorkbenchShortcut, submitRequest, reviewRequest }
+  return { discoveryEntries, reviewQueue, latestRequest, hasAccess, hasConnectorAccess, connectorConnections, canRequest, canActivateDemo, activateDemo, submitRequest, reviewRequest }
 })

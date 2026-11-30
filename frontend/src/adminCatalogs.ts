@@ -1,6 +1,8 @@
 import type { AdminCapability } from '@/stores/organizationAdmin'
 import { resourceTypes } from '@/resourceNavigation'
 
+export const adminScenarioRunsVisible = false
+
 interface AdminCatalog {
   title: string
   types: readonly AdminCapability['type'][]

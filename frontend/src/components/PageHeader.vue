@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ title: string }>()
+defineProps<{ title: string; titleId?: string }>()
 </script>
 
 <template>
@@ -7,7 +7,7 @@ defineProps<{ title: string }>()
     <div class="page-title-row">
       <div class="page-title-start">
         <slot name="back" />
-        <h1>{{ title }}</h1>
+        <h1 :id="titleId">{{ title }}</h1>
       </div>
       <div v-if="$slots.actions" class="page-toolbar-controls">
         <slot name="actions" />

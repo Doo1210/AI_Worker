@@ -2,7 +2,7 @@ import type { Assistant, Conversation, Employee, EmployeeThread, Message, Platfo
 import { makeScenarioWorkbenches } from './workbenchScenarios'
 import { makeAdminChanges, makeAdminConnections, makeAdminPlugins } from './organizationAdminData'
 import { makeOrganizationRoles } from './organizationRoles'
-import { assetDiscoverySampleVersion, makeAssetDiscoverySamples } from './assetDiscoverySample'
+import { assetDiscoverySampleVersion, makeAssetDiscoverySamples, makePendingAssetRequests } from './assetDiscoverySample'
 
 const date = (day: number, time = '09:30:00') => `2026-11-${String(day).padStart(2, '0')}T${time}+08:00`
 const memberIds = ['lin', 'zhou', 'song']
@@ -110,12 +110,13 @@ export function makeSampleState(): PlatformState {
     ] },
   ]
 
+  const organizationConnections = [...makeAdminConnections(), ...discovery.connections]
   return {
     currentUserId: 'lin',
     assistantSharingVersion: 1,
-    assetAccessRequests: discovery.approvals,
+    assetAccessRequests: [...makePendingAssetRequests(resources, workbenches, organizationConnections), ...discovery.approvals],
     assetDiscoverySampleVersion,
-    organizationConnections: [...makeAdminConnections(), ...discovery.connections],
+    organizationConnections,
     organizationPlugins: makeAdminPlugins(discovery.workbenches.map(workbench => workbench.id)),
     organizationChanges: makeAdminChanges(),
     organizationRoles: makeOrganizationRoles(),

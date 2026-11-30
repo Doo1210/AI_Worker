@@ -292,7 +292,7 @@ function saveActivation() {
           <li v-for="item in filtered" :key="item.id">
             <RouterLink class="panel capability-card" :to="{ ...adminCapabilityLink(item), query: { ...route.query, tab: undefined } }" :aria-label="`查看${item.name}详情`">
               <div class="capability-card-top">
-                <span class="capability-icon" :data-type="item.type" aria-hidden="true">
+                <span class="capability-icon" aria-hidden="true">
                   <component :is="typeIcons[item.type]" :size="18" />
                 </span>
                 <div class="name-text">
@@ -301,11 +301,12 @@ function saveActivation() {
                 </div>
                 <el-tag size="small" :type="statusTone(item)" effect="light" disable-transitions>{{ displayStatus(item) }}</el-tag>
               </div>
+              <p v-if="item.description" class="capability-description">{{ item.description }}</p>
               <dl class="capability-card-metrics" :class="{ 'without-usage': !showsUsage(item) }">
                 <div><dt>{{ item.type === '工作台' ? '插件版本' : '生效版本' }}</dt><dd>{{ versionLabel(item) }}</dd></div>
                 <div><dt>授权成员</dt><dd>{{ item.memberIds.length ? item.memberIds.length + ' 人' : '未分配' }}</dd></div>
                 <div v-if="showsUsage(item)">
-                  <dt>近 7 天用量 · 演示</dt>
+                  <dt>近 7 天用量</dt>
                   <dd v-if="item.usage">{{ item.usage.value }} <small>{{ item.usage.label }}</small></dd>
                   <dd v-else>暂无数据</dd>
                 </div>
@@ -330,7 +331,7 @@ function saveActivation() {
           <RouterLink v-if="developmentLink" class="capability-link" :to="developmentLink">
             前往工作门户配置 <ArrowUpRight :size="14" />
           </RouterLink>
-          <RouterLink v-if="selected.type === 'AI 员工' && organization.canViewRuns" class="capability-link" :to="{ name: 'admin-scenario-runs', query: { employee: selected.id } }">
+          <RouterLink v-if="selected.type === 'AI 员工' && organization.canVisitAdmin('admin-scenario-runs')" class="capability-link" :to="{ name: 'admin-scenario-runs', query: { employee: selected.id } }">
             查看运行监管 <ArrowUpRight :size="14" />
           </RouterLink>
           <RouterLink v-if="selected.type === 'AI 员工' && developmentLink" class="capability-link" :to="{ ...developmentLink, query: { ...developmentLink.query, tab: 'automation-runs' } }">
@@ -354,7 +355,7 @@ function saveActivation() {
         <div><dt>{{ isWorkbench ? '插件版本' : '生效版本' }}</dt><dd>{{ versionLabel(selected) }}</dd></div>
         <div><dt>授权成员</dt><dd>{{ affectedMembers.length }} 人</dd></div>
         <div v-if="showsUsage(selected)">
-          <dt>近 7 天用量 <span class="muted">演示</span></dt>
+          <dt>近 7 天用量</dt>
           <dd v-if="selected.usage">{{ selected.usage.value }} <small>{{ selected.usage.label }}</small></dd>
           <dd v-else class="muted">暂无数据</dd>
         </div>
@@ -547,41 +548,40 @@ function saveActivation() {
 .effective-members summary { cursor: pointer; color: var(--accent); }
 .single-section { grid-template-columns: 1fr !important; }.personnel-card h3 { font-size: 14px; margin: 22px 0 12px; }.personnel-card .el-select { width: 100%; }
 .capabilities-page { container-type: inline-size; }
-.list-filters .el-input { width: min(100%, 204px); }
-.list-filters .el-select { width: 112px; }
+.list-filters .el-input { width: 246px; }
+.list-filters .el-select { width: 126px; }
 .capability-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 265px), 1fr)); gap: 14px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 298px), 1fr)); gap: 16px;
   list-style: none; margin: 0;
 }
 .capability-grid > li { min-width: 0; }
 .capability-card {
-  display: flex; flex-direction: column; gap: 13px; height: 100%; min-width: 0; padding: 16px;
+  display: flex; flex-direction: column; gap: 14px; height: 100%; min-width: 0; padding: clamp(14px, 2cqi, 22px);
   transition: border-color .15s, background .15s;
 }
-.capability-card:hover { border-color: #bdccf5; background: #fcfdff; }
-.capability-card-top { display: flex; align-items: flex-start; gap: 9px; }
+.capability-card:hover { border-color: var(--admin-control-border); background: #fcfdff; }
+.capability-card:hover .name-text h2 { color: var(--accent); }
+.capability-card-top { display: flex; align-items: center; gap: 10px; }
 .capability-card-top .el-tag { flex: none; }
+.capability-description { margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 .capability-card-metrics {
-  display: grid; grid-template-columns: .85fr .85fr 1.3fr; gap: 8px; margin: auto 0 0;
-  padding-top: 11px; border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: auto 0 0;
+  padding: 10px 12px; border-radius: var(--radius-surface); background: var(--surface-muted);
 }
 .capability-card-metrics > div { min-width: 0; }
 .capability-card-metrics.without-usage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.capability-card-metrics dt, .capability-card-metrics small { color: var(--muted); font-size: 11px; }
-.capability-card-metrics dd { margin: 4px 0 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.capability-card-metrics dt, .capability-card-metrics small { color: var(--muted); font-size: 12px; }
+.capability-card-metrics dd { margin: 4px 0 0; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .capability-card-metrics small { font-weight: 450; }
-.capability-card-footer { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.capability-card-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; }
 .capability-card-footer .status-note { margin-top: 0; }
 .capability-card-footer .capability-link { margin-left: auto; }
 .capability-icon {
-  display: grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px;
-  border-radius: 8px; background: var(--soft); color: var(--accent);
+  display: grid; place-items: center; flex: 0 0 38px; width: 38px; height: 38px;
+  border-radius: var(--radius-surface); background: var(--surface-muted); color: var(--text-secondary);
 }
-.capability-icon[data-type="知识"], .capability-icon[data-type="工作台"] { background: #eaf6ef; color: #287751; }
-.capability-icon[data-type="技能"], .capability-icon[data-type="工具"] { background: #fff2e6; color: #955922; }
-.capability-icon[data-type="AI 员工"], .capability-icon[data-type="MCP"] { background: #f1edfb; color: #7356b1; }
 .name-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.name-text h2 { margin: 0; font-size: 15px; line-height: 1.35; }
+.name-text h2 { margin: 0; font-size: 16px; line-height: 1.35; font-weight: 650; }
 .name-text p { margin: 4px 0 0; font-size: 12px; }
 .status-note { display: block; margin-top: 4px; color: #955922; font-size: 11px; font-weight: 450; white-space: nowrap; }
 .capability-link, .back-link { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); }
@@ -590,7 +590,7 @@ function saveActivation() {
 .detail-overview {
   display: grid; grid-template-columns: minmax(0, 1.25fr) repeat(4, minmax(0, 1fr)); margin: var(--page-body-start) var(--page-control-inline) 0;
 }
-.detail-overview > div { padding: 12px 15px; border-right: 1px solid var(--line); }
+.detail-overview > div { padding: 14px 16px; border-right: 1px solid var(--line); }
 .detail-overview.without-usage { grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(0, 1fr)); }
 .detail-overview > div:last-child { border-right: 0; }
 .detail-overview dt { color: var(--muted); font-size: 12px; }
@@ -598,7 +598,7 @@ function saveActivation() {
 .detail-overview dd { margin: 5px 0 0; font-weight: 650; overflow-wrap: anywhere; }
 .detail-overview small { font-weight: 450; }
 .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
-.detail-card { min-width: 0; padding: 15px; }
+.detail-card { min-width: 0; padding: clamp(15px, 2cqi, 22px); }
 .card-heading, .connection-row, .control-row {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
 }
@@ -627,6 +627,9 @@ function saveActivation() {
   .detail-grid { grid-template-columns: 1fr; }
 }
 @container (max-width: 460px) {
+  .list-filters { width: 100%; }
+  .list-filters .el-input { flex: 1; min-width: 135px; }
+  .list-filters .el-select { width: 104px; }
   .detail-overview, .detail-overview.without-usage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .detail-overview > .detail-identity { grid-column: 1 / -1; }
   .detail-overview > div:nth-child(odd) { border-right: 0; }

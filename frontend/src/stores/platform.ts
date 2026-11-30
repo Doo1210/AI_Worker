@@ -1,14 +1,14 @@
 import { capabilityNodes, dependencyIssues } from '@/adminDependencies'
 import { defaultWorkbenchIds, demoWorkbenchIds, isAssetDiscoverable, type AssetAccessRequest } from '@/assetAccess'
 import { useAdminUsageStore } from './adminUsage'
-import { assetDiscoverySampleVersion, makeAssetDiscoverySamples, previousSampleModelNames } from './assetDiscoverySample'
+import { assetDiscoverySampleVersion, makeAssetDiscoverySamples, makePendingAssetRequests, previousSampleModelNames } from './assetDiscoverySample'
 import { computed, reactive, shallowRef, toRefs, watch } from 'vue'
 import { defineStore } from 'pinia'
 import {
   ET_DESIGN_ASSISTANT_ID, ET_DESIGN_WORKBENCH_ID,
   makeSampleEtDesignAssistant, makeSampleSharedAssistants, makeSampleState,
 } from './sample'
-import { AO_WORKBENCH_ID, CODING_WORKBENCH_ID, COST_WORKBENCH_ID, EID_WORKBENCH_ID, TRADE_WORKBENCH_ID } from './workbenchScenarios'
+import { AO_WORKBENCH_ID, AO_WORKBENCH_NAME, CODING_WORKBENCH_ID, COST_WORKBENCH_ID, EID_WORKBENCH_ID, TRADE_WORKBENCH_ID } from './workbenchScenarios'
 import { TENDER_WORKBENCH_ID } from './tenderSample'
 import { DESIGN_STUDIO_WORKBENCH_ID } from './designStudio'
 import { PROJECT_WORKBENCH_ID } from './projectWorkbench'
@@ -270,6 +270,10 @@ function migrateWorkbenchConfiguration(item: Workbench) {
   delete item.availableVersions
   delete item.versionSnapshots
   delete item.releases
+  if (item.id === AO_WORKBENCH_ID && item.name === 'AO 工艺文件编制智能助手') {
+    item.name = AO_WORKBENCH_NAME
+    return true
+  }
   return changed
 }
 
@@ -332,6 +336,42 @@ function migrateSampleModelNames(state: PlatformState, sampleResources: readonly
   }
 }
 
+const previousAssetDescriptions = new Map([
+  ['收录装配工序说明、常用检验要求及工艺指令示例。', '收录装配工序说明、常用检验要求及工艺指令范本。'],
+  ['收录常见故障、处理流程和交付沟通示例。', '收录常见故障、处理流程和交付沟通范本。'],
+  ['收录项目交付复盘、延期处理和整改跟进的演示案例。', '收录项目交付复盘、延期处理和整改跟进案例。'],
+  ['整理演示情景、步骤和预期结果。', '整理迭代验收的场景、步骤和预期结果。'],
+  ['收录常见采购条款和合同示例。', '收录常见采购条款和合同范本。'],
+  ['收录回访提纲、典型问答和处理示例。', '收录回访提纲、典型问答和处理案例。'],
+  ['整理样品检验记录、复核意见和整改示例。', '整理样品检验记录、复核意见和整改案例。'],
+  ['收藏常用的工作要求、文档和参考示例。', '收藏常用的工作要求、文档和参考资料。'],
+  ['组织分配的多模态模型演示配置。', '组织分配的多模态模型，用于理解文本和图片。'],
+  ['周可欣共享的邮件措辞和服务沟通示例。', '周可欣共享的邮件措辞和服务沟通范本。'],
+  ['模拟装柜与装车，复核余货并生成外贸装箱单。', '规划装柜与装车，复核余货并生成外贸装箱单。'],
+])
+
+function migratePresetAssetCopy(state: PlatformState) {
+  let changed = false
+  for (const asset of [...state.resources, ...state.workbenches]) {
+    if (!asset.id.startsWith('demo-') && asset.id !== 'knowledge-writing' && asset.id !== TRADE_WORKBENCH_ID) continue
+    for (const copy of [asset, ...Object.values(asset.versionSnapshots ?? {})]) {
+      const description = previousAssetDescriptions.get(copy.description)
+      if (description) { copy.description = description; changed = true }
+      if (asset.id === 'demo-expanded-iteration-demo' && copy.name === '迭代演示脚本') {
+        copy.name = '迭代验收脚本'
+        changed = true
+      }
+    }
+  }
+  for (const { asset } of state.assetAccessRequests) {
+    if (asset.id === 'demo-expanded-iteration-demo' && asset.name === '迭代演示脚本') {
+      asset.name = '迭代验收脚本'
+      changed = true
+    }
+  }
+  return changed
+}
+
 function migrateAssetDiscoverySamples(state: PlatformState, sampleResources: readonly Resource[], previousVersion?: number) {
   const installedVersion = typeof previousVersion === 'number' ? previousVersion : 0
   if (installedVersion >= assetDiscoverySampleVersion) return false
@@ -351,10 +391,15 @@ function migrateAssetDiscoverySamples(state: PlatformState, sampleResources: rea
   state.resources.push(...newResources)
   state.workbenches.push(...newWorkbenches)
   state.organizationConnections.push(...connections.filter(example => !state.organizationConnections.some(item => item.id === example.id)))
-  state.assetAccessRequests.push(...approvals.filter(example => activeMembers.has(example.memberId)
-    && state.users.some(user => user.id === example.reviewerId)
-    && !state.assetAccessRequests.some(request => request.memberId === example.memberId
+  const newRequests = [
+    ...approvals,
+    ...makePendingAssetRequests(state.resources, state.workbenches, state.organizationConnections),
+  ].filter(example => activeMembers.has(example.memberId)
+    && (!example.reviewerId || state.users.some(user => user.id === example.reviewerId))
+    && !state.assetAccessRequests.some(request => request.id === example.id || (request.memberId === example.memberId
       && request.asset.kind === example.asset.kind && request.asset.id === example.asset.id)))
+  state.assetAccessRequests.push(...newRequests)
+  state.assetAccessRequests.sort((left, right) => Date.parse(right.submittedAt) - Date.parse(left.submittedAt))
   const workbenchPlugin = state.organizationPlugins.find(item => item.id === 'plugin-workbenches')
   if (workbenchPlugin && newWorkbenches.length) {
     workbenchPlugin.capabilityIds = [...new Set([...workbenchPlugin.capabilityIds, ...newWorkbenches.map(item => item.id)])]
@@ -437,14 +482,17 @@ function loadState(): PlatformState {
         }
         const migratedEtPair = migrateEtDesignPair(state, designWorkbench)
         const migratedDiscoverySamples = migrateAssetDiscoverySamples(state, seed.resources, parsed.assetDiscoverySampleVersion)
-        if (migrateAssistantSharing || removedWorkbenches || newWorkbenches.length || migratedEtPair || migratedDepartments || migratedWorkbenchConfiguration || migratedConversationTimes || migratedDiscoverySamples) persistState(state)
+        const migratedAssetCopy = migratePresetAssetCopy(state)
+        if (migrateAssistantSharing || removedWorkbenches || newWorkbenches.length || migratedEtPair || migratedDepartments || migratedWorkbenchConfiguration || migratedConversationTimes || migratedDiscoverySamples || migratedAssetCopy) persistState(state)
         return state
       }
     }
   } catch {
     // Storage may be unavailable in a private browser session.
   }
-  return makeSampleState()
+  const state = makeSampleState()
+  migratePresetAssetCopy(state)
+  return state
 }
 
 function recentFirst<T extends { updatedAt: string }>(items: T[]) {
@@ -544,8 +592,7 @@ export const usePlatformStore = defineStore('platform', () => {
   const visibleWorkbenches = computed(() => state.workbenches.filter(item => item.status === 'active'
     && item.allowedUserIds.includes(currentUser.value.id)
     && isReady(item.id)))
-  const defaultWorkbenches = computed(() => state.workbenches.filter(item => defaultWorkbenchIds.has(item.id))
-    .sort((left, right) => Number(right.id === CODING_WORKBENCH_ID) - Number(left.id === CODING_WORKBENCH_ID)))
+  const defaultWorkbenches = computed(() => [...defaultWorkbenchIds].flatMap(id => state.workbenches.find(item => item.id === id) ?? []))
   const workbenchCatalogItems = computed(() => [
     ...defaultWorkbenches.value,
     ...[...demoWorkbenchIds].flatMap(id => state.workbenches.find(item => item.id === id) ?? []),

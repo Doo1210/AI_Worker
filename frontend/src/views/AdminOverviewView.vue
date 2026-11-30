@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElDrawer } from 'element-plus'
 import {
-  Activity, ArrowRight, BadgeDollarSign, Bot, Boxes, Check, ChevronRight, CircleAlert,
-  Clock3, Cpu, Layers3, MessagesSquare, RefreshCw, ShieldCheck, UsersRound,
+  ArrowRight, BadgeDollarSign, Bot, Boxes, ChevronRight, CircleAlert, ClipboardList,
+  Clock3, Layers3, MessagesSquare, RefreshCw, UsersRound,
 } from 'lucide-vue-next'
+import PageHeader from '@/components/PageHeader.vue'
 import { useAdminOverviewStore, type OverviewDetailRow, type OverviewMetric, type OverviewPeriod } from '@/stores/adminOverview'
 import { useOrganizationAdminStore } from '@/stores/organizationAdmin'
+import { useAssetAccessStore } from '@/stores/assetAccess'
+import { usePlatformStore } from '@/stores/platform'
 
 const overview = useAdminOverviewStore()
 const organization = useOrganizationAdminStore()
+const access = useAssetAccessStore()
+const platform = usePlatformStore()
 const route = useRoute()
 const router = useRouter()
 const periods: { value: OverviewPeriod; label: string }[] = [
@@ -19,6 +24,12 @@ const periods: { value: OverviewPeriod; label: string }[] = [
 const period = computed(() => periods.find(item => item.value === route.query.period)?.value ?? '7d')
 const departmentId = computed(() => organization.departments.find(item => item.id === route.query.department)?.id ?? '')
 const data = computed(() => overview.snapshot(period.value, departmentId.value))
+const activityMetrics = computed(() => data.value.metrics.filter(item => item.id !== 'tokens' && item.id !== 'cost'))
+const usageMetrics = computed(() => data.value.metrics.filter(item => item.id === 'tokens' || item.id === 'cost'))
+const canReviewAssets = computed(() => organization.canVisitAdmin('admin-asset-requests'))
+const pendingRequests = computed(() => canReviewAssets.value ? access.reviewQueue.filter(item => item.status === 'pending') : [])
+const membersById = computed(() => new Map(platform.users.map(member => [member.id, member.name])))
+const attentionHeading = ref<HTMLElement>()
 const metricIcons = {
   members: UsersRound, assistant: MessagesSquare, workbench: Boxes, tasks: Bot, issues: CircleAlert, failures: CircleAlert, tokens: Layers3, cost: BadgeDollarSign,
 }
@@ -41,6 +52,11 @@ const timeFormat = new Intl.DateTimeFormat('zh-CN', {
 
 function filterBy(key: 'period' | 'department', value: string) {
   void router.replace({ query: { ...route.query, [key]: value || undefined, metric: undefined, record: undefined } })
+}
+
+function showDependencies() {
+  attentionHeading.value?.focus()
+  attentionHeading.value?.scrollIntoView({ block: 'nearest' })
 }
 
 function metricLocation(id: OverviewMetric, record?: string) {
@@ -66,70 +82,45 @@ function statusTone(status: string) {
 
 <template>
   <section class="page-surface page-with-control-inset overview-page" aria-labelledby="overview-title">
-    <header class="page-controls">
-      <div class="page-title-row">
-        <h1 id="overview-title">运行总览</h1>
-        <div v-if="organization.canViewRuns" class="page-toolbar-controls">
-          <el-button :icon="RefreshCw" @click="overview.refresh">刷新</el-button>
-        </div>
-      </div>
-      <div v-if="organization.canViewRuns" class="page-toolbar page-tab-toolbar">
-        <div class="page-toolbar-filters">
-          <el-select :model-value="period" aria-label="统计时间" class="period-filter" @update:model-value="filterBy('period', $event)">
-            <el-option v-for="item in periods" :key="item.value" :value="item.value" :label="item.label" />
-          </el-select>
-          <el-select :model-value="departmentId" aria-label="统计部门" placeholder="全部部门" class="department-filter" @update:model-value="filterBy('department', $event)">
-            <el-option value="" label="全部部门" />
-            <el-option v-for="item in organization.departments" :key="item.id" :value="item.id" :label="item.name" />
-          </el-select>
-        </div>
-        <div class="page-toolbar-controls">
-          <span class="demo-mark">模拟数据</span>
-          <time class="refresh-time" :datetime="overview.refreshedAt">更新于 {{ formatTime(overview.refreshedAt) }}</time>
-        </div>
-      </div>
-    </header>
+    <PageHeader title="运行总览" title-id="overview-title" />
     <template v-if="organization.canViewRuns">
       <div class="page-body overview-body">
-        <section class="current-attention" aria-labelledby="current-attention-title">
-          <header class="section-heading">
-            <h2 id="current-attention-title">当前需关注 <span class="count-badge">{{ data.details.issues.length }}</span></h2>
-            <span class="scope-note">全组织当前依赖 · 按问题归并</span>
-          </header>
-          <ul v-if="data.details.issues.length" class="attention-list">
-            <li v-for="item in data.details.issues" :key="item.id">
-              <RouterLink :to="item.to ?? metricLocation('issues', item.id)">
-                <CircleAlert :size="16" :class="item.severity" aria-hidden="true" />
-                <span class="attention-copy">
-                  <strong>{{ item.title }}</strong>
-                  <span class="attention-meta">
-                    <small>{{ item.subtitle }}</small>
-                    <small>{{ item.related ? item.related.length ? '影响 ' + item.related.length + ' 项启用能力' : '暂无启用能力受影响' : '进入能力详情核对依赖' }}</small>
-                  </span>
-                </span>
-                <el-tag :type="item.severity === 'danger' ? 'danger' : 'warning'" size="small">{{ item.value }}</el-tag>
+        <div class="overview-hero">
+          <div class="overview-intro">
+            <p class="overview-description">查看组织助理与工作台的运行情况、用量和当前依赖。</p>
+            <div class="overview-actions">
+              <RouterLink v-if="canReviewAssets" :to="{ name: 'admin-asset-requests' }" class="el-button el-button--primary">
+                <span>查看待办 <ArrowRight :size="16" aria-hidden="true" /></span>
               </RouterLink>
-            </li>
-          </ul>
-          <p v-else class="attention-empty muted">当前没有能力或依赖异常。</p>
-        </section>
-        <section class="metric-grid" aria-label="核心指标">
-          <RouterLink v-for="metric in data.metrics" :key="metric.id" class="metric-link"
-            :class="'metric-' + metric.id" :to="metricLocation(metric.id)" :aria-label="'查看' + metric.label + '明细'">
-            <div class="metric-heading">
-              <span class="metric-icon"><component :is="metricIcons[metric.id]" :size="17" aria-hidden="true" /></span>
-              <span>{{ metric.label }}</span><ChevronRight :size="14" class="metric-arrow" aria-hidden="true" />
+              <el-button :type="canReviewAssets ? 'default' : 'primary'" @click="showDependencies">查看依赖</el-button>
             </div>
-            <strong class="metric-value">{{ metric.value }}</strong>
-            <span class="metric-note">{{ metric.detail }}</span>
-          </RouterLink>
-        </section>
+            <div class="overview-filters">
+              <el-select :model-value="period" aria-label="统计时间" class="period-filter" @update:model-value="filterBy('period', $event)">
+                <el-option v-for="item in periods" :key="item.value" :value="item.value" :label="item.label" />
+              </el-select>
+              <el-select :model-value="departmentId" :empty-values="[null, undefined]" aria-label="统计部门" class="department-filter" @update:model-value="filterBy('department', $event)">
+                <el-option value="" label="全部部门" />
+                <el-option v-for="item in organization.departments" :key="item.id" :value="item.id" :label="item.name" />
+              </el-select>
+              <el-button :icon="RefreshCw" @click="overview.refresh">刷新</el-button>
+            </div>
+            <div class="metric-grid" role="group" aria-label="活动指标">
+              <RouterLink v-for="metric in activityMetrics" :key="metric.id" class="metric-link"
+                :class="'metric-' + metric.id" :to="metricLocation(metric.id)" :aria-label="'查看' + metric.label + '明细'">
+                <span class="metric-heading">
+                  <component :is="metricIcons[metric.id]" :size="16" aria-hidden="true" />
+                  <span>{{ metric.label }}</span><ChevronRight :size="14" class="metric-arrow" aria-hidden="true" />
+                </span>
+                <strong class="metric-value">{{ metric.value }}</strong>
+                <span class="metric-note">{{ metric.detail }}</span>
+              </RouterLink>
+            </div>
+          </div>
 
-        <div class="overview-columns">
-          <section class="overview-panel" aria-labelledby="usage-trend-title">
+          <section class="panel overview-panel trend-panel" aria-labelledby="usage-trend-title">
             <header class="section-heading">
               <h2 id="usage-trend-title">使用趋势</h2>
-              <span class="muted">{{ periods.find(item => item.value === period)?.label }}</span>
+              <time class="refresh-time" :datetime="overview.refreshedAt">更新于 {{ formatTime(overview.refreshedAt) }}</time>
             </header>
             <div class="trend-toolbar">
               <div class="page-segments" role="group" aria-label="趋势类型">
@@ -139,42 +130,91 @@ function statusTone(status: string) {
               </div>
               <span class="trend-total">{{ trendTotal.toLocaleString('zh-CN') }} 次</span>
             </div>
-            <div class="trend-chart" role="img" :aria-label="trendType.name + '趋势，共 ' + trendTotal + ' 次'">
+            <div class="trend-chart" role="img" :aria-label="trendType.name + '趋势，共 ' + trendTotal + ' 次。' + data.trend.map(item => item.label + ' ' + item[trendType.id] + ' 次').join('，')">
               <div class="chart-grid" aria-hidden="true"><span /><span /><span /><span /></div>
               <div v-for="item in data.trend" :key="item.label" class="chart-column">
                 <span class="chart-value">{{ item[trendType.id] }}</span>
                 <div class="chart-bar-track">
-                  <div class="chart-bar" :class="'series-' + trendType.id"
-                    :style="{ height: item[trendType.id] / trendMaximum * 100 + '%' }"
+                  <div class="chart-bar" :style="{ height: item[trendType.id] / trendMaximum * 100 + '%' }"
                     :title="item.label + ' · ' + trendType.name + ' ' + item[trendType.id] + ' 次'" />
                 </div>
                 <span class="chart-label">{{ item.label }}</span>
               </div>
             </div>
+            <div class="metric-grid usage-metrics" role="group" aria-label="用量指标">
+              <RouterLink v-for="metric in usageMetrics" :key="metric.id" class="metric-link"
+                :to="metricLocation(metric.id)" :aria-label="'查看' + metric.label + '明细'">
+                <span class="metric-heading">
+                  <component :is="metricIcons[metric.id]" :size="16" aria-hidden="true" />
+                  <span>{{ metric.label }}</span><ChevronRight :size="14" class="metric-arrow" aria-hidden="true" />
+                </span>
+                <strong class="metric-value">{{ metric.value }}</strong>
+                <span class="metric-note">{{ metric.detail }}</span>
+              </RouterLink>
+            </div>
           </section>
+        </div>
 
-          <section class="overview-panel" aria-labelledby="recent-runs-title">
+        <div class="overview-columns" :class="{ 'wide-dependencies': !canReviewAssets }">
+          <section class="panel overview-panel current-attention" aria-labelledby="current-attention-title">
             <header class="section-heading">
-              <h2 id="recent-runs-title">最近运行</h2>
-              <RouterLink :to="{ name: 'admin-activity', query: { period, department: departmentId || undefined } }" class="text-link">查看全部 <ArrowRight :size="14" aria-hidden="true" /></RouterLink>
+              <h2 id="current-attention-title" ref="attentionHeading" tabindex="-1">当前需关注 <span class="count-badge">{{ data.details.issues.length }}</span></h2>
+              <span class="scope-note">全组织当前依赖</span>
             </header>
-            <ul v-if="data.runs.length" class="run-list" aria-label="最近运行">
-              <li v-for="item in data.runs.slice(0, 5)" :key="item.id">
-                <RouterLink :to="item.to" class="run-link" :aria-label="'查看运行 ' + item.title">
-                  <span class="run-icon"><Bot :size="17" aria-hidden="true" /></span>
-                  <span class="run-copy"><strong>{{ item.title }}</strong><span>{{ item.employee }} · {{ item.origin }}</span></span>
-                  <span class="run-trailing">
-                    <span class="status-label" :class="statusTone(item.status)">{{ item.status }}</span>
-                    <time :datetime="item.at">{{ formatTime(item.at) }}</time>
+            <ul v-if="data.details.issues.length" class="attention-list">
+              <li v-for="item in data.details.issues" :key="item.id">
+                <RouterLink :to="item.to ?? metricLocation('issues', item.id)">
+                  <CircleAlert :size="17" :class="item.severity" aria-hidden="true" />
+                  <span class="attention-copy">
+                    <strong>{{ item.title }}</strong>
+                    <span class="attention-meta">
+                      <small>{{ item.subtitle }}</small>
+                      <small>{{ item.related ? item.related.length ? '影响 ' + item.related.length + ' 项启用能力' : '暂无启用能力受影响' : '进入能力详情核对依赖' }}</small>
+                    </span>
                   </span>
-                  <ChevronRight :size="14" class="row-arrow" aria-hidden="true" />
+                  <el-tag :type="item.severity === 'danger' ? 'danger' : 'warning'" size="small">{{ item.value }}</el-tag>
                 </RouterLink>
               </li>
             </ul>
-            <div v-else class="compact-empty"><Clock3 :size="24" aria-hidden="true" /><p>该范围内暂无运行记录</p></div>
+            <p v-else class="muted overview-empty">当前没有能力或依赖异常。</p>
           </section>
-
+          <section v-if="canReviewAssets" class="panel overview-panel" aria-labelledby="pending-requests-title">
+            <header class="section-heading">
+              <h2 id="pending-requests-title">待审核申请 <span class="count-badge">{{ pendingRequests.length }}</span></h2>
+              <RouterLink :to="{ name: 'admin-asset-requests' }" class="text-link">查看全部 <ArrowRight :size="14" aria-hidden="true" /></RouterLink>
+            </header>
+            <ul v-if="pendingRequests.length" class="run-list" aria-label="最近待审核申请">
+              <li v-for="request in pendingRequests.slice(0, 3)" :key="request.id" class="request-preview">
+                <span class="run-icon"><ClipboardList :size="17" aria-hidden="true" /></span>
+                <span class="run-copy"><strong>{{ request.asset.name }}</strong><span>{{ request.asset.type }} · {{ membersById.get(request.memberId) ?? '已移除成员' }}</span></span>
+                <time :datetime="request.submittedAt">{{ formatTime(request.submittedAt) }}</time>
+              </li>
+            </ul>
+            <p v-else class="muted overview-empty">当前没有待审核申请。</p>
+          </section>
         </div>
+
+        <section class="panel overview-panel" aria-labelledby="recent-runs-title">
+          <header class="section-heading">
+            <h2 id="recent-runs-title">最近运行</h2>
+            <RouterLink :to="{ name: 'admin-activity', query: { period, department: departmentId || undefined } }" class="text-link">查看全部 <ArrowRight :size="14" aria-hidden="true" /></RouterLink>
+          </header>
+          <ul v-if="data.runs.length" class="run-list" aria-label="最近运行">
+            <li v-for="item in data.runs.slice(0, 5)" :key="item.id">
+              <RouterLink :to="item.to" class="run-link" :aria-label="'查看运行 ' + item.title">
+                <span class="run-icon"><Bot :size="17" aria-hidden="true" /></span>
+                <span class="run-copy"><strong>{{ item.title }}</strong><span>{{ item.employee }} · {{ item.origin }}</span></span>
+                <span class="run-trailing">
+                  <span class="status-label" :class="statusTone(item.status)">{{ item.status }}</span>
+                  <time :datetime="item.at">{{ formatTime(item.at) }}</time>
+                </span>
+                <ChevronRight :size="14" class="row-arrow" aria-hidden="true" />
+              </RouterLink>
+            </li>
+          </ul>
+          <div v-else class="compact-empty"><Clock3 :size="24" aria-hidden="true" /><p>该范围内暂无运行记录</p></div>
+        </section>
+
       </div>
 
       <ElDrawer v-model="drawerOpen" :title="currentRecord ? '记录详情' : (currentMetric?.label ?? '') + '明细'"
@@ -202,7 +242,6 @@ function statusTone(status: string) {
             </ul>
             <el-empty v-else description="该范围内暂无记录" :image-size="70" />
           </template>
-          <p class="detail-data-note">使用与计量采用模拟数据，运行与管理对象按当前原型状态展示。</p>
         </template>
       </ElDrawer>
     </template>
@@ -212,119 +251,91 @@ function statusTone(status: string) {
 
 <style scoped>
 .overview-page {
-  --overview-warning-text: #805000;
-  --overview-warning-fill: #fcf3e4;
-  --overview-danger-text: #a1332b;
-  --overview-danger-fill: #fff0ed;
-  container-type: inline-size;
+  --warning-text: #805000;
+  --warning-fill: #fcf3e4;
+  --danger-text: #a1332b;
+  --danger-fill: #fff0ed;
 }
-.issue-related { display: grid; gap: 10px; margin: 16px 0; font-size: 14px; }
-.issue-related h3 { font-size: 14px; }
-.issue-related a { color: var(--accent); }
-.current-attention { min-width: 0; padding: 10px 12px 6px; border-radius: var(--radius-surface); background: var(--surface-muted); }
-.current-attention .section-heading { margin-bottom: 3px; flex-wrap: wrap; }
-.attention-list { list-style: none; margin: 0; padding: 0; }
-.attention-list li + li { border-top: 1px solid var(--line); }
-.attention-list a {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start;
-  gap: 4px 8px; padding: 7px 0; font-size: 13px; line-height: 1.45;
+.overview-body { display: grid; gap: 20px; padding-block-end: 32px; }
+.overview-hero, .overview-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.23fr); gap: 20px; }
+.overview-hero { gap: clamp(20px, 3cqi, 44px); }
+.overview-columns { grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr); align-items: start; }
+.overview-columns.wide-dependencies { grid-template-columns: minmax(0, 1fr); }
+.overview-intro { min-width: 0; }
+.overview-description { margin: 0; color: var(--text-secondary); font-size: 15px; line-height: 1.65; }
+.overview-actions, .overview-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.overview-actions { margin: 12px 0; }
+.overview-actions .el-button { min-height: 39px; padding-inline: 16px; }
+.overview-actions .el-button > span { display: inline-flex; align-items: center; gap: 6px; }
+.overview-actions .el-button, .overview-filters .el-button { margin: 0; }
+.overview-filters { margin-bottom: 12px; }
+.period-filter { width: 119px; }
+.department-filter { width: 146px; }
+.metric-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.metric-link {
+  display: grid; gap: 5px; align-content: start; min-width: 0; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-surface); background: var(--surface);
 }
-.attention-list a:hover strong { color: var(--accent); }
-.attention-list a > svg { color: var(--overview-warning-text); margin-top: 2px; }
-.attention-list svg.danger { color: var(--overview-danger-text); }
-.attention-copy { min-width: 0; overflow-wrap: anywhere; }
-.attention-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; }
-.attention-meta small { color: var(--muted); font-size: 12px; }
-.attention-list :deep(.el-tag) { justify-self: start; border-radius: var(--radius-pill); }
-.attention-list :deep(.el-tag--warning) { color: var(--overview-warning-text); }
-.attention-list :deep(.el-tag--danger) { color: var(--overview-danger-text); }
-.attention-empty { margin: 7px 0; font-size: 13px; }
-.period-filter { width: 128px; }
-.department-filter { width: 160px; }
-.demo-mark { padding: 3px 7px; border-radius: var(--radius-pill); background: var(--surface-muted); color: var(--muted); font-size: 11px; white-space: nowrap; }
-.refresh-time { color: var(--muted); font-size: 12px; }
-.overview-body { display: grid; gap: 16px; }
-.metric-grid {
-  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px;
-  background: var(--line);
-}
-.metric-link { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 11px 12px; background: var(--surface); }
-.metric-link:hover { background: var(--surface-muted); }
-.metric-link:focus-visible { outline-offset: -3px; }
-.metric-heading { display: flex; align-items: center; gap: 7px; color: var(--text-secondary); font-size: 12px; }
-.metric-heading > span:nth-child(2) { flex: 1; min-width: 0; }
-.metric-icon { display: grid; flex: none; place-items: center; color: var(--muted); }
-.metric-failures .metric-icon { color: var(--overview-danger-text); }
-.metric-arrow { flex: none; margin-inline-start: auto; color: var(--muted); }
-.metric-value { color: var(--text); font-size: clamp(22px, 2.8cqi, 32px); font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.metric-note { margin-top: auto; color: var(--muted); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
-.overview-columns { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-.overview-panel { min-width: 0; }
-.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 22px; margin-bottom: 8px; }
-.section-heading h2 { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--text); font-size: 15px; font-weight: 650; }
-.section-heading > .muted, .scope-note { color: var(--muted); font-size: 11px; white-space: nowrap; }
-.text-link { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 12px; white-space: nowrap; }
-.count-badge { min-width: 19px; padding: 1px 5px; border-radius: var(--radius-pill); background: var(--overview-warning-fill); color: var(--overview-warning-text); font-size: 11px; text-align: center; }
+.metric-link:hover { border-color: var(--admin-control-border); background: var(--surface-muted); }
+.metric-link:hover .metric-heading { color: var(--accent); }
+.metric-heading { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 13px; }
+.metric-heading svg { flex: none; }
+.metric-failures .metric-heading svg:first-child { color: var(--danger-text); }
+.metric-arrow { margin-inline-start: auto; color: var(--muted); }
+.metric-value { font-size: clamp(22px, 2.5cqi, 30px); font-weight: 680; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.metric-note { color: var(--muted); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.overview-panel { min-width: 0; padding: clamp(12px, 1.8cqi, 24px); }
+.trend-panel { display: flex; flex-direction: column; justify-content: space-between; background: var(--surface-muted); }
+.section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 12px; }
+.section-heading h2 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 17px; font-weight: 650; }
+.scope-note, .refresh-time { color: var(--muted); font-size: 12px; }
+.text-link { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 13px; white-space: nowrap; }
+.text-link:hover { text-decoration: underline; }
+.count-badge { min-width: 20px; padding: 2px 6px; border-radius: var(--radius-pill); background: var(--surface-muted); color: var(--muted); font-size: 12px; text-align: center; }
+.current-attention .count-badge { background: var(--warning-fill); color: var(--warning-text); }
 .trend-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-.trend-total { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.trend-chart { position: relative; display: flex; align-items: stretch; gap: 10px; height: 164px; margin-top: 14px; }
+.trend-toolbar .page-segments { background: var(--surface); }
+.trend-total { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.trend-chart { position: relative; display: flex; align-items: stretch; gap: 8px; height: clamp(150px, 17cqi, 225px); margin: 16px 0; }
 .chart-grid { position: absolute; inset: 21px 0 22px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
 .chart-grid span { border-top: 1px solid var(--line); }
 .chart-column { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
-.chart-value, .chart-label { color: var(--muted); font-size: 11px; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chart-value, .chart-label { color: var(--muted); font-size: 12px; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .chart-label { text-align: center; }
 .chart-bar-track { display: flex; flex: 1; align-items: flex-end; justify-content: center; width: 100%; min-height: 0; }
-.chart-bar { width: min(34px, 80%); border-radius: 4px 4px 0 0; background: var(--accent); }
-.pending-list, .run-list, .health-list, .change-list, .metric-details { list-style: none; padding: 0; margin: 0; }
-.pending-list { max-height: 254px; overflow-y: auto; scrollbar-width: thin; padding-inline: 2px; }
-.pending-list li + li, .run-list li + li, .health-list li + li, .change-list li + li, .metric-details li + li { border-top: 1px solid var(--line); }
-.pending-link { display: flex; align-items: flex-start; gap: 9px; padding: 11px 0; }
-.pending-link div { flex: 1; min-width: 0; }
-.pending-link strong, .run-copy strong, .health-row strong, .change-list strong { font-size: 13px; font-weight: 560; overflow-wrap: anywhere; }
-.pending-link p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
-.pending-link > svg { flex: none; margin-top: 3px; color: var(--muted); }
-.pending-link:hover strong, .run-link:hover strong, .change-list a:hover strong { color: var(--accent); }
-.issue-dot { flex: none; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: #c08a40; }
-.issue-dot.danger { background: #cd6b63; }
-.run-link { display: flex; align-items: center; gap: 9px; padding: 7px 0; }
-.run-icon { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: var(--radius-surface); background: var(--surface-muted); color: var(--text-secondary); }
-.run-copy { display: grid; flex: 1; gap: 5px; min-width: 0; }
-.run-copy > span { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
-.run-trailing { display: grid; flex: none; justify-items: end; gap: 5px; }
-.run-trailing time, .change-list time { color: var(--muted); font-size: 10px; }
+.chart-bar { width: min(42px, 78%); border-radius: 4px 4px 0 0; background: var(--accent); }
+.attention-list, .run-list, .metric-details { list-style: none; padding: 0; margin: 0; }
+.attention-list li + li, .run-list li + li, .metric-details li + li { border-top: 1px solid var(--line); }
+.attention-list a {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start;
+  gap: 5px 9px; padding: 10px 0; font-size: 13px; line-height: 1.5;
+}
+.attention-list a:hover strong, .run-link:hover strong { color: var(--accent); }
+.attention-list a > svg { color: var(--warning-text); margin-top: 2px; }
+.attention-list svg.danger { color: var(--danger-text); }
+.attention-copy { min-width: 0; overflow-wrap: anywhere; }
+.attention-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 3px; }
+.attention-meta small { color: var(--muted); font-size: 12px; }
+.attention-list :deep(.el-tag) { justify-self: start; border-radius: var(--radius-pill); }
+.attention-list :deep(.el-tag--warning) { color: var(--warning-text); }
+.attention-list :deep(.el-tag--danger) { color: var(--danger-text); }
+.overview-empty { margin: 8px 0 4px; font-size: 13px; }
+.run-link, .request-preview { display: flex; align-items: center; gap: 9px; padding: 9px 0; }
+.run-icon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-surface); background: var(--surface-muted); color: var(--text-secondary); }
+.run-copy { display: grid; flex: 1; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.run-copy strong { font-size: 13px; font-weight: 620; }
+.run-copy > span, .run-list time { color: var(--muted); font-size: 12px; }
+.run-list time { font-variant-numeric: tabular-nums; }
+.run-trailing { display: grid; flex: none; justify-items: end; gap: 4px; }
 .row-arrow { flex: none; color: var(--muted); }
-.status-label { padding: 2px 6px; border-radius: var(--radius-pill); background: var(--soft); color: var(--accent-active); font-size: 11px; }
+.status-label { padding: 2px 6px; border-radius: var(--radius-pill); background: var(--soft); color: var(--accent-active); font-size: 12px; }
 .status-label.success { color: #296241; background: #ebf6f0; }
-.status-label.warning { color: var(--overview-warning-text); background: var(--overview-warning-fill); }
-.status-label.danger { color: var(--overview-danger-text); background: var(--overview-danger-fill); }
-.health-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 0; }
-.health-row > div { display: grid; gap: 4px; min-width: 0; }
-.health-row > div > span { color: var(--muted); font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
-.health-status { display: inline-flex; align-items: center; flex: none; gap: 5px; color: var(--muted); font-size: 11px; }
-.health-status i { width: 6px; height: 6px; border-radius: 50%; background: #a7afbd; }
-.health-status.success { color: #43836c; }
-.health-status.success i { background: #58a58b; }
-.health-status.warning { color: #aa7c38; }
-.health-status.warning i { background: #c5964b; }
-.asset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; }
-.asset-link { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
-.asset-link > span { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 12px; }
-.asset-link > strong { font-size: 22px; font-weight: 650; }
-.asset-link > small { color: var(--muted); font-size: 10px; }
-.asset-link:hover { border-color: #c1d0f4; background: #fafbff; }
-.asset-link small > span { color: #ad7832; }
-.change-list a { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
-.change-list svg { flex: none; color: #8a9ab7; }
-.change-list a > span { display: grid; flex: 1; gap: 4px; min-width: 0; }
-.change-list small { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
-.change-list time { flex: none; }
-.shortcut-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-.shortcut-grid a { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; color: #566885; font-size: 12px; }
-.shortcut-grid a > svg { flex: none; }
-.shortcut-grid a > svg:last-child { margin-inline-start: auto; color: #99a4b6; }
-.shortcut-grid a:hover { color: var(--accent); background: var(--soft); }
-.compact-empty { display: grid; justify-items: center; gap: 9px; padding: 30px 0; color: var(--muted); }
-.compact-empty p { margin: 0; font-size: 12px; }
+.status-label.warning { color: var(--warning-text); background: var(--warning-fill); }
+.status-label.danger { color: var(--danger-text); background: var(--danger-fill); }
+.compact-empty { display: grid; justify-items: center; padding: 30px 0; color: var(--muted); }
+.issue-related { display: grid; gap: 10px; margin: 16px 0; font-size: 14px; }
+.issue-related h3 { font-size: 14px; }
+.issue-related a { color: var(--accent); }
 .detail-summary { display: grid; gap: 8px; padding: 12px 0 20px; }
 .detail-summary strong { font-size: 30px; font-weight: 650; }
 .detail-summary span, .record-subtitle { color: var(--muted); font-size: 13px; line-height: 1.6; }
@@ -334,38 +345,26 @@ function statusTone(status: string) {
 .metric-detail-row small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .detail-value { display: inline-flex; align-items: center; flex: none; gap: 6px; font-size: 13px; white-space: nowrap; }
 a.metric-detail-row:hover { color: var(--accent); }
-.detail-data-note { margin: 20px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; line-height: 1.6; }
 .record-title { margin: 20px 0 8px; font-size: 19px; font-weight: 650; }
 .record-facts { display: grid; gap: 0; margin: 18px 0; }
 .record-facts div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.7; }
 .record-facts dt { color: var(--muted); }
 .record-facts dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-@container (max-width: 1000px) {
-  .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 850px) {
+  .overview-hero, .overview-columns { grid-template-columns: minmax(0, 1fr); }
 }
-@container (max-width: 740px) {
-  .overview-columns { grid-template-columns: minmax(0, 1fr); }
-  .refresh-time { display: none; }
-}
-@container (max-width: 480px) {
-  .page-tab-toolbar { column-gap: 6px; }
-  .page-toolbar-filters { display: grid; flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; max-width: 294px; }
-  .period-filter, .department-filter { width: 100%; }
-  .page-toolbar-filters :deep(.el-select__wrapper) { gap: 4px; padding-inline: 7px; }
-}
-@container (max-width: 420px) {
-  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .demo-mark { padding-inline: 4px; }
+@container (max-width: 440px) {
+  .overview-filters { gap: 6px; }
+  .overview-filters :deep(.el-select__wrapper) { gap: 4px; padding-inline: 7px; }
+  .period-filter { width: 98px; }
+  .department-filter { width: 110px; }
+  .overview-filters .el-button { padding-inline: 8px; }
   .attention-list a { grid-template-columns: auto minmax(0, 1fr); }
   .attention-list :deep(.el-tag) { grid-column: 2; }
   .metric-link { padding-inline: 9px; }
-  .metric-heading { gap: 5px; font-size: 11px; }
-  .metric-arrow { display: none; }
-  .chart-label { font-size: 10px; white-space: normal; }
-  .trend-chart { gap: 5px; }
-  .change-list a { flex-wrap: wrap; }
-  .change-list time { margin-inline-start: 23px; }
-  .run-trailing { max-width: 80px; }
+  .chart-value, .chart-label { font-size: 11px; }
+  .trend-chart { gap: 4px; }
+  .run-trailing { max-width: 96px; }
   .row-arrow { display: none; }
 }
 </style>

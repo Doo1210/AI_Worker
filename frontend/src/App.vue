@@ -3,19 +3,22 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import { useRoute, useRouter } from 'vue-router'
 import {
   Activity, ArrowLeft, Bot, Boxes, Calculator, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock, CodeXml,
-  FileSearch, FolderOpen, Gauge, History, LayoutDashboard, LayoutGrid, LibraryBig, ListChecks, Menu, Network,
-  Package, PanelsTopLeft, PenTool, Plug, Plus, Settings2, ShieldCheck, Ship, UsersRound, X,
+  FileSearch, FolderOpen, History, LayoutDashboard, LayoutGrid, LibraryBig, ListChecks, Menu,
+  Package, PanelsTopLeft, PenTool, Plug, Plus, Puzzle, Settings2, ShieldCheck, Ship, UsersRound, X,
 } from 'lucide-vue-next'
 import EmployeesSidebar from '@/components/EmployeesSidebar.vue'
 import EmployeeRecentContacts from '@/components/EmployeeRecentContacts.vue'
 import ConversationHistory from '@/components/ConversationHistory.vue'
 import { adminCatalogs } from '@/adminCatalogs'
-import { assetNavigationItems, resourceLibraryLocation, resourceTypeFromQuery } from '@/resourceNavigation'
+import { capabilityExtensionDirectories } from '@/assetAccess'
+import { assetNavigationItems, capabilityExtensionIcons, capabilityExtensionLocation, resourceLibraryLocation, resourceTypeFromQuery } from '@/resourceNavigation'
+import { useAssetAccessStore } from '@/stores/assetAccess'
 import { usePlatformStore } from '@/stores/platform'
 import { useOrganizationAdminStore } from '@/stores/organizationAdmin'
 import { workspaceName } from '@/workspaceDirectory'
 
 const store = usePlatformStore()
+const assetAccess = useAssetAccessStore()
 const organization = useOrganizationAdminStore()
 const route = useRoute()
 const router = useRouter()
@@ -43,33 +46,30 @@ const lastPortalPage = reactive<Record<PortalTab, string>>({
   employees: portalTabs[1].home,
   resources: portalTabs[2].home,
 })
-const adminTabs = [
-  { id: 'overview', name: '运行监管', icon: Gauge, items: [
+const adminNavigation = [
+  { id: 'overview', name: '运行监管', items: [
     { name: '运行总览', path: '/admin/overview', icon: LayoutDashboard, route: 'admin-overview' },
     { name: '助理与工作台运行', path: '/admin/activity', icon: Activity, route: 'admin-activity' },
     { name: '用量与费用', path: '/admin/usage', icon: Calculator, route: 'admin-usage' },
     { name: 'AI 员工运行', path: '/admin/runs', icon: Bot, route: 'admin-scenario-runs' },
   ] },
-  { id: 'organization', name: '组织管理', icon: Network, items: [
-    { name: '组织与成员', path: '/admin/members', icon: UsersRound, route: 'admin-members' },
-    { name: '角色与权限', path: '/admin/roles', icon: ShieldCheck, route: 'admin-roles' },
-  ] },
-  { id: 'capabilities', name: '能力与资源', icon: Boxes, items: [
+  { id: 'capabilities', name: '能力与资源', items: [
     { name: adminCatalogs['admin-workbenches'].title, path: '/admin/workbenches', icon: LayoutGrid, route: 'admin-workbenches' },
     { name: adminCatalogs['admin-employees'].title, path: '/admin/employees', icon: Bot, route: 'admin-employees' },
     { name: adminCatalogs['admin-resources'].title, path: '/admin/resources', icon: Boxes, route: 'admin-resources' },
     { name: '资产申请', path: '/admin/asset-requests', icon: ClipboardList, route: 'admin-asset-requests' },
   ] },
-  { id: 'system', name: '平台管理', icon: Settings2, items: [
+  { id: 'organization', name: '组织管理', items: [
+    { name: '组织与成员', path: '/admin/members', icon: UsersRound, route: 'admin-members' },
+    { name: '角色与权限', path: '/admin/roles', icon: ShieldCheck, route: 'admin-roles' },
+  ] },
+  { id: 'system', name: '平台管理', items: [
     { name: '插件接入', path: '/admin/plugins', icon: Package, route: 'admin-plugins' },
     { name: '系统连接', path: '/admin/connections', icon: Plug, route: 'admin-connections' },
     { name: '变更记录', path: '/admin/changes', icon: History, route: 'admin-changes' },
   ] },
 ] as const
 const adminHome = computed(() => organization.adminHome)
-const lastAdminPage = reactive<Record<(typeof adminTabs)[number]['id'], string>>({
-  overview: '/admin/overview', organization: '/admin/members', capabilities: '/admin/workbenches', system: '/admin/plugins',
-})
 const lastUse = ref(lastPortalPage.work)
 const lastAdmin = ref<string>(adminHome.value)
 const isAdmin = computed(() => route.path.startsWith('/admin'))
@@ -79,23 +79,18 @@ const portalTab = computed<PortalTab>(() => {
   if (route.path === '/work/resources' || route.path.startsWith('/work/resources/')) return 'resources'
   return 'work'
 })
-const adminTab = computed(() => adminTabs.find(tab => tab.items.some(item => isAdminItemActive(item.path))) ?? adminTabs[0])
-const adminItems = computed(() => adminTab.value.items.filter(item => organization.canVisitAdmin(item.route)))
-const activeTab = computed(() => isAdmin.value ? adminTab.value.id : portalTab.value)
-const headerTabs = computed(() => isAdmin.value
-  ? adminTabs.filter(tab => tab.items.some(item => organization.canVisitAdmin(item.route)))
-    .map(tab => ({
-      id: tab.id, name: tab.name, icon: tab.icon,
-      to: tab.items.some(item => organization.canVisitAdmin(item.route) && lastAdminPage[tab.id].startsWith(item.path))
-        ? lastAdminPage[tab.id] : tab.items.find(item => organization.canVisitAdmin(item.route))!.path,
-    }))
-  : portalTabs.filter(tab => tab.id !== 'employees')
-    .map(({ id, name, icon }) => ({ id, name, icon, to: lastPortalPage[id] })))
+const adminGroups = computed(() => adminNavigation
+  .map(group => ({ ...group, items: group.items.filter(item => organization.canVisitAdmin(item.route)) }))
+  .filter(group => group.items.length))
+const portalHeaderTabs = portalTabs.filter(tab => tab.id !== 'employees')
 const activeResourceType = computed(() => resourceTypeFromQuery(route.query))
+const assetDetailKind = computed(() => route.name === 'asset-detail' ? route.params.kind : undefined)
+const inResourceCatalog = computed(() => route.path === '/work/resources' || assetDetailKind.value === 'resource')
 const assetDirectories = [
-  { name: '工作台', route: 'asset-workbenches', icon: LayoutGrid },
-  { name: '连接器', route: 'asset-connectors', icon: Plug },
+  { name: '工作台', route: 'asset-workbenches', kind: 'workbench', icon: LayoutGrid },
+  { name: '连接器', route: 'asset-connectors', kind: 'connector', icon: Plug },
 ] as const
+const activeExtensionDirectories = computed(() => capabilityExtensionDirectories.filter(item => assetAccess.hasAccess(item, store.currentUser.id)))
 const enterAdminLabel = '管理后台'
 const returnToPortalLabel = '返回工作门户'
 
@@ -144,7 +139,6 @@ watch(() => route.fullPath, async (path, previous) => {
   mobileMenu.value = false
   if (isAdmin.value) {
     lastAdmin.value = path
-    lastAdminPage[adminTab.value.id] = path
   } else {
     lastUse.value = path
     lastPortalPage[portalTab.value] = path
@@ -160,8 +154,6 @@ function switchAccount(id: string) {
   if (id === store.currentUser.id) return
   store.setCurrentUser(id)
   for (const tab of portalTabs) lastPortalPage[tab.id] = tab.home
-  for (const tab of adminTabs) lastAdminPage[tab.id] = tab.items[0].path
-  lastAdminPage.organization = '/admin/members'
   lastUse.value = lastPortalPage.work
   lastAdmin.value = adminHome.value
   void router.replace(lastPortalPage.work)
@@ -181,9 +173,9 @@ function switchAccount(id: string) {
           <span v-if="isAdmin" class="brand-badge">管理</span>
         </span>
       </RouterLink>
-      <nav class="header-tabs" :aria-label="isAdmin ? '管理后台区域' : '工作门户区域'">
-        <RouterLink v-for="tab in headerTabs" :key="tab.id" :to="tab.to" class="header-tab"
-          :class="{ 'current-area': activeTab === tab.id }" :aria-current="activeTab === tab.id ? 'location' : undefined"
+      <nav v-if="!isAdmin" class="header-tabs" aria-label="工作门户区域">
+        <RouterLink v-for="tab in portalHeaderTabs" :key="tab.id" :to="lastPortalPage[tab.id]" class="header-tab"
+          :class="{ 'current-area': portalTab === tab.id }" :aria-current="portalTab === tab.id ? 'location' : undefined"
           @click="mobileMenu = false">
           <component :is="tab.icon" :size="16" :stroke-width="1.8" aria-hidden="true" />
           <span>{{ tab.name }}</span>
@@ -194,13 +186,13 @@ function switchAccount(id: string) {
         <RouterLink v-if="isAdmin" class="mode-action" :to="lastUse" :aria-label="returnToPortalLabel" :title="returnToPortalLabel" @click="mobileMenu = false"><ArrowLeft :size="16" aria-hidden="true" /><span>{{ returnToPortalLabel }}</span></RouterLink>
         <RouterLink v-else-if="organization.canOpenAdmin" class="mode-action" :to="lastAdmin" :aria-label="enterAdminLabel" :title="enterAdminLabel" @click="mobileMenu = false"><Settings2 :size="16" aria-hidden="true" /><span>{{ enterAdminLabel }}</span></RouterLink>
         <el-dropdown trigger="click" placement="bottom-end" class="account-dropdown" @command="switchAccount">
-          <button type="button" class="account-button" aria-label="切换演示账号" :title="store.currentUser.name">
+          <button type="button" class="account-button" :aria-label="isAdmin ? '切换管理账号' : '切换演示账号'" :title="store.currentUser.name">
             <span class="account-avatar">{{ store.currentUser.initials }}</span>
             <ChevronDown :size="13" class="account-chevron" aria-hidden="true" />
           </button>
           <template #dropdown>
             <el-dropdown-menu class="account-menu">
-              <div class="account-menu-title">演示账号</div>
+              <div class="account-menu-title">{{ isAdmin ? '管理账号' : '演示账号' }}</div>
               <el-dropdown-item v-for="user in store.users.filter(member => member.status !== 'disabled')" :key="user.id" :command="user.id">
                 <span class="account-avatar small">{{ user.initials }}</span>
                 <span class="account-menu-user"><strong>{{ user.name }}</strong><small>{{ user.title }}</small></span>
@@ -215,28 +207,46 @@ function switchAccount(id: string) {
 
     <aside v-if="showSidebar" id="main-sidebar" class="shell-sidebar" :class="{ 'mobile-open': mobileMenu, 'is-compact': isCompact }" aria-label="当前区域菜单">
       <div class="sidebar-scroll">
-        <nav v-if="isAdmin" class="sidebar-nav" :aria-label="adminTab.name">
-          <RouterLink v-for="item in adminItems" :key="item.path" :to="item.path" class="side-link" :class="{ active: isAdminItemActive(item.path) }" :aria-label="item.name" :title="isCompact ? item.name : undefined" @click="mobileMenu = false">
-            <component :is="item.icon" :size="18" :stroke-width="1.8" aria-hidden="true" /><span>{{ item.name }}</span>
-          </RouterLink>
+        <nav v-if="isAdmin" class="admin-navigation" aria-label="管理后台导航">
+          <div v-for="group in adminGroups" :key="group.id" class="admin-nav-group" role="group" :aria-labelledby="'admin-nav-' + group.id">
+            <h2 :id="'admin-nav-' + group.id" class="admin-nav-heading">{{ group.name }}</h2>
+            <div class="sidebar-nav">
+              <RouterLink v-for="item in group.items" :key="item.path" :to="item.path" class="side-link"
+                :class="{ active: isAdminItemActive(item.path) }"
+                :aria-current="isAdminItemActive(item.path) ? (route.path === item.path ? 'page' : 'location') : undefined"
+                :aria-label="item.name" :title="isCompact ? item.name : undefined" @click="mobileMenu = false">
+                <component :is="item.icon" :size="18" :stroke-width="1.8" aria-hidden="true" /><span>{{ item.name }}</span>
+              </RouterLink>
+            </div>
+          </div>
         </nav>
         <nav v-else-if="portalTab === 'resources'" class="sidebar-nav" aria-label="资产库">
           <RouterLink
             v-for="item in assetNavigationItems" :key="item.label"
-            :to="resourceLibraryLocation(route.path === '/work/resources' ? route.query : {}, item.type)"
+            :to="resourceLibraryLocation(inResourceCatalog ? route.query : {}, item.type)"
             custom v-slot="{ href, navigate }"
           >
-            <a :href="href" class="side-link" :class="{ active: route.path === '/work/resources' && activeResourceType === item.type }"
-              :aria-current="route.path === '/work/resources' && activeResourceType === item.type ? 'page' : undefined"
+            <a :href="href" class="side-link" :class="{ active: inResourceCatalog && activeResourceType === item.type }"
+              :aria-current="inResourceCatalog && activeResourceType === item.type ? (assetDetailKind ? 'location' : 'page') : undefined"
               :aria-label="item.label" :title="isCompact ? item.label : undefined" @click="mobileMenu = false; navigate($event)">
               <component :is="item.icon" :size="18" :stroke-width="1.8" aria-hidden="true" /><span>{{ item.label }}</span>
             </a>
           </RouterLink>
+          <RouterLink v-for="extension in activeExtensionDirectories" :key="extension.id" :to="capabilityExtensionLocation(extension.id)"
+            class="side-link" :class="{ active: assetDetailKind === extension.id }" exact-active-class="active" :aria-label="extension.directoryName" :title="isCompact ? extension.directoryName : undefined"
+            @click="mobileMenu = false">
+            <component :is="capabilityExtensionIcons.get(extension.id)" :size="18" :stroke-width="1.8" aria-hidden="true" /><span>{{ extension.directoryName }}</span>
+          </RouterLink>
           <hr class="asset-nav-divider" />
           <RouterLink v-for="item in assetDirectories" :key="item.route" :to="{ name: item.route }"
-            class="side-link" exact-active-class="active" :aria-label="item.name" :title="isCompact ? item.name : undefined"
+            class="side-link" :class="{ active: assetDetailKind === item.kind }" exact-active-class="active" :aria-label="item.name" :title="isCompact ? item.name : undefined"
             @click="mobileMenu = false">
             <component :is="item.icon" :size="18" :stroke-width="1.8" aria-hidden="true" /><span>{{ item.name }}</span>
+          </RouterLink>
+          <hr class="asset-nav-divider" />
+          <RouterLink :to="{ name: 'asset-extensions' }" class="side-link" :class="{ active: assetDetailKind === 'extension' }" exact-active-class="active"
+            aria-label="能力扩展" :title="isCompact ? '能力扩展' : undefined" @click="mobileMenu = false">
+            <Puzzle :size="18" :stroke-width="1.8" aria-hidden="true" /><span>能力扩展</span>
           </RouterLink>
         </nav>
         <template v-else-if="portalTab === 'employees'">
@@ -258,18 +268,18 @@ function switchAccount(id: string) {
             </div>
             <div v-if="!isCompact || store.workbenchNavigationItems.length" class="workbench-section">
               <div class="sidebar-label">工作台</div>
-              <nav v-if="store.workbenchNavigationItems.length" class="history-nav" aria-label="工作台">
+              <nav v-if="store.workbenchNavigationItems.length" class="sidebar-nav" aria-label="工作台">
                 <RouterLink
                   v-for="workbench in store.workbenchNavigationItems"
                   :key="workbench.id"
                   :to="{ name: 'workbench', params: { id: workbench.id } }"
-                  class="history-link"
+                  class="side-link"
                   exact-active-class="active"
                   :aria-label="workbench.name"
                   :title="workbench.name"
                   @click="mobileMenu = false"
                 >
-                  <component :is="workbenchIcons[workbench.icon] ?? LayoutGrid" :size="15" :stroke-width="1.8" aria-hidden="true" />
+                  <component :is="workbenchIcons[workbench.icon] ?? LayoutGrid" :size="18" :stroke-width="1.8" aria-hidden="true" />
                   <span>{{ workbench.name }}</span>
                 </RouterLink>
               </nav>

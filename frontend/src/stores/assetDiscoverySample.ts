@@ -1,8 +1,8 @@
-import { discoveryConnectorExamples, type AssetAccessRequest } from '@/assetAccess'
+import { defaultWorkbenchIds, discoveryConnectorExamples, isAssetDiscoverable, type AssetAccessRequest } from '@/assetAccess'
 import type { AdminConnection } from './organizationAdminData'
 import type { Resource, Workbench, WorkbenchRecord } from './platform'
 
-export const assetDiscoverySampleVersion = 6
+export const assetDiscoverySampleVersion = 7
 
 export const previousSampleModelNames: ReadonlyMap<string, readonly string[]> = new Map([
   ['model-deepseek', ['DeepSeek 工作模型']],
@@ -346,4 +346,44 @@ export function makeAssetDiscoverySamples(previousVersion = 0) {
       purpose: '用于部门日常工作。', submittedAt: '2026-11-30T09:15:00+08:00', status: 'approved', reviewedAt: sampleDate, reviewerId: 'lin',
     })))
   return { resources, workbenches, connections, approvals }
+}
+
+const pendingRequestExamples = [
+  ['zhou', 'resource', 'demo-model-long-document', '汇总客户合同与技术附件，逐项标出需要业务确认的条款。'],
+  ['song', 'resource', 'demo-skill-incident-summary', '按产品、工单类型和处理进度整理本周售后问题。'],
+  ['zhou', 'resource', 'demo-tool-file-name-check', '核对待交付文档的命名、版本和目录结构。'],
+  ['song', 'resource', 'demo-mcp-process-standards', '查询返修工单涉及的装配标准和当前有效版本。'],
+  ['zhou', 'resource', 'demo-knowledge-project-templates', '准备项目阶段验收清单和交付复盘模板。'],
+  ['song', 'workbench', 'workbench-eid', '协助定位客户反馈的舱室设备和关联电气布置。'],
+  ['zhou', 'connector', 'demo-connector-contract-archive', '按合同编号核对归档状态和最新签署版本。'],
+  ['song', 'connector', 'demo-connector-ticket-alerts', '接收负责工单的待复核和结案提醒。'],
+] as const
+
+export function makePendingAssetRequests(
+  resources: readonly Resource[], workbenches: readonly Workbench[], connections: readonly AdminConnection[],
+): AssetAccessRequest[] {
+  return pendingRequestExamples.flatMap(([memberId, kind, id, purpose], index) => {
+    let asset: AssetAccessRequest['asset']
+    if (kind === 'resource') {
+      const item = resources.find(item => item.id === id)
+      if (!item || item.scope !== 'organization' || item.status !== '可用'
+        || !isAssetDiscoverable(item) || item.allowedUserIds.includes(memberId)
+        || (item.connectionId && !connections.some(connection => connection.id === item.connectionId && connection.status === '正常'))) return []
+      asset = { id, kind, type: item.type, name: item.name }
+    } else if (kind === 'workbench') {
+      const item = workbenches.find(item => item.id === id)
+      if (!item || !defaultWorkbenchIds.has(id) || item.status !== 'active'
+        || !isAssetDiscoverable(item) || item.allowedUserIds.includes(memberId)) return []
+      asset = { id, kind, type: '工作台', name: item.name }
+    } else {
+      const item = discoveryConnectorExamples.find(item => item.id === id)
+      if (!item || !connections.some(connection => connection.id === item.connectionId)) return []
+      asset = { id, kind, type: '连接器', name: item.name }
+    }
+    return [{
+      id: `sample-pending-${memberId}-${id}`,
+      asset, memberId, purpose, submittedAt: `2026-11-30T${index < 3 ? '15' : '10'}:${String(55 - index * 5).padStart(2, '0')}:00+08:00`,
+      status: 'pending',
+    }]
+  })
 }

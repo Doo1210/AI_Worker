@@ -12,7 +12,7 @@ const tabs = [{ id: 'pending', title: '待审核' }, { id: 'reviewed', title: '�
 const tab = ref<(typeof tabs)[number]['id']>('pending')
 const entries = computed(() => access.reviewQueue.filter(item => (item.status === 'pending') === (tab.value === 'pending')))
 const people = computed(() => new Map(platform.users.map(user => [user.id, user])))
-const formatter = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short' })
+const formatter = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Shanghai' })
 const selected = ref<AssetAccessRequest>()
 const dialogOpen = ref(false)
 const decision = ref<'approved' | 'rejected'>('approved')

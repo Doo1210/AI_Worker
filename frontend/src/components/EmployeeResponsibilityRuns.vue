@@ -172,7 +172,7 @@ const selectedBusinessTask = computed(() => selected.value && businessTasks.valu
 const latestAttempt = computed(() => selected.value?.execution?.attempts.at(-1))
 const recoveryLink = computed<RouteLocationRaw | undefined>(() => {
   const run = selected.value
-  if (platform.currentUser.role !== 'admin' || !run?.execution || run.status !== 'blocked'
+  if (platform.currentUser.role !== 'admin' || !organization.canVisitAdmin('admin-scenario-runs') || !run?.execution || run.status !== 'blocked'
     || !latestAttempt.value || scenario.isConnectionAvailable(latestAttempt.value.connectionId)) return
   return { name: 'admin-scenario-runs', query: { task: run.id } }
 })

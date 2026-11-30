@@ -6,6 +6,7 @@ import { PROJECT_WORKBENCH_ID } from './projectWorkbench'
 export const COST_WORKBENCH_ID = 'workbench-cost'
 export const TRADE_WORKBENCH_ID = 'workbench-trade'
 export const AO_WORKBENCH_ID = 'workbench-ao'
+export const AO_WORKBENCH_NAME = '工艺编制工作台'
 export const EID_WORKBENCH_ID = 'workbench-eid'
 export const CODING_WORKBENCH_ID = 'workbench-coding'
 
@@ -24,7 +25,7 @@ export function makeScenarioWorkbenches(): Workbench[] {
       records: [],
     },
     {
-      id: AO_WORKBENCH_ID, name: 'AO 工艺文件编制智能助手',
+      id: AO_WORKBENCH_ID, name: AO_WORKBENCH_NAME,
       description: '围绕同一份 AO 完成工序策划、内容编写与工艺指令审核。',
       status: 'active', allowedUserIds: ['lin', 'zhou'], icon: 'clipboard-list', color: '#365a96',
       records: [],

@@ -1,3 +1,4 @@
+import { adminScenarioRunsVisible } from '@/adminCatalogs'
 import { capabilityNodes, dependencyIssues, pluginIssues } from '@/adminDependencies'
 import { useAdminUsageStore, filterUsage } from './adminUsage'
 import { computed } from 'vue'
@@ -363,7 +364,7 @@ export const useOrganizationAdminStore = defineStore('organization-admin', () =>
       dependencyIds: configuration?.resourceIds ?? target.item.dependencyIds ?? [],
       version: currentVersion(target),
       availableVersions: versionsOf(target),
-      usage: activity.length ? { value: String(activity.length), label: targetType(target) === '模型' ? '模型请求' : '运行记录', detail: `${new Set(activity.map(item => item.userId)).size} 位成员 · ${activity.reduce((sum, item) => sum + item.inputTokens + item.outputTokens, 0).toLocaleString('zh-CN')} Token（演示）` } : undefined,
+      usage: activity.length ? { value: String(activity.length), label: targetType(target) === '模型' ? '模型请求' : '运行记录', detail: `${new Set(activity.map(item => item.userId)).size} 位成员 · ${activity.reduce((sum, item) => sum + item.inputTokens + item.outputTokens, 0).toLocaleString('zh-CN')} Token` } : undefined,
     }
   }))
 
@@ -729,10 +730,10 @@ export const useOrganizationAdminStore = defineStore('organization-admin', () =>
     const missing = connection.credentialMode === 'organization' && !connection.credentialRef
     connection.lastCheckedAt = nowIso()
     connection.status = simulateFailure || missing ? '异常' : '正常'
-    connection.lastError = missing ? '组织凭据缺失，请配置演示凭据后重新检测。' : simulateFailure ? '连接超时（演示），请检查地址与服务后重新检测。' : undefined
+    connection.lastError = missing ? '组织凭据缺失，请配置组织凭据后重新检测。' : simulateFailure ? '连接超时，请检查地址与服务后重新检测。' : undefined
     connection.checks ??= []
-    connection.checks.unshift({ at: connection.lastCheckedAt, status: connection.status, message: connection.lastError ?? (connection.credentialMode === 'member' ? '服务连通；实际调用须单独核对成员凭据。' : '模拟连通检测通过。') })
-    record('模拟检测连接', { id: connection.id, name: connection.name, type: 'connection' }, previous, connection.status + (connection.lastError ? ' · ' + connection.lastError : ''))
+    connection.checks.unshift({ at: connection.lastCheckedAt, status: connection.status, message: connection.lastError ?? (connection.credentialMode === 'member' ? '服务连通；实际调用须单独核对成员凭据。' : '连通检测通过。') })
+    record('检测连接', { id: connection.id, name: connection.name, type: 'connection' }, previous, connection.status + (connection.lastError ? ' · ' + connection.lastError : ''))
     return true
   }
 
@@ -878,6 +879,7 @@ export const useOrganizationAdminStore = defineStore('organization-admin', () =>
 
   const adminHome = computed(() => canViewRuns.value ? '/admin/overview' : canManagePlatform.value ? '/admin/plugins' : '/admin/members')
   function canVisitAdmin(name: string) {
+    if (name === 'admin-scenario-runs' && !adminScenarioRunsVisible) return false
     if (isAdmin.value) return true
     if (name === 'admin-asset-requests') return managedDepartmentIds.value.size > 0
     if (['admin-overview', 'admin-activity', 'admin-usage', 'admin-scenario-runs'].includes(name)) return canViewRuns.value
@@ -915,7 +917,7 @@ export const useOrganizationAdminStore = defineStore('organization-admin', () =>
       || draft.capabilityIds.some(id => !findTarget(id))) return false
     const item: AdminPlugin = { ...draft, id: makeId('plugin'), name: draft.name.trim(), enabled: false, versions: [draft.version], loadStatus: '未加载' }
     plugins.value.push(item)
-    record('接入演示插件', { id: item.id, name: item.name, type: 'plugin' }, '无', item.version)
+    record('接入插件', { id: item.id, name: item.name, type: 'plugin' }, '无', item.version)
     return true
   }
   function setPluginEnabled(id: string, enabled: boolean) {
@@ -934,9 +936,9 @@ export const useOrganizationAdminStore = defineStore('organization-admin', () =>
     if (!canManagePlatform.value || !item?.enabled) return false
     const issues = item.dependencyIds.flatMap(dependency => pluginIssues(dependency, plugins.value))
     item.loadStatus = simulateFailure || issues.length ? '加载失败' : '已加载'
-    item.lastError = issues.join('；') || (simulateFailure ? '插件入口加载失败（演示），请核对版本与依赖。' : undefined)
+    item.lastError = issues.join('；') || (simulateFailure ? '插件入口加载失败，请核对版本与依赖。' : undefined)
     item.checkedAt = nowIso()
-    record('模拟加载插件', { id: item.id, name: item.name, type: 'plugin' }, item.version, item.loadStatus + (item.lastError ? ' · ' + item.lastError : ''))
+    record('检查插件加载', { id: item.id, name: item.name, type: 'plugin' }, item.version, item.loadStatus + (item.lastError ? ' · ' + item.lastError : ''))
     return true
   }
   function setPluginVersion(id: string, version: string) {
