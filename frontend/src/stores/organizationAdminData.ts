@@ -1,4 +1,7 @@
+import { AO_WORKBENCH_ID, CODING_WORKBENCH_ID, EID_WORKBENCH_ID } from './workbenchScenarios'
+
 export interface OrganizationCapabilityFields {
+  discoverable?: boolean
   maintainerId?: string
   publisherIds?: string[]
   activeVersion?: string
@@ -71,10 +74,10 @@ export interface AdminPlugin {
   checkedAt?: string
 }
 
-export function makeAdminPlugins(): AdminPlugin[] {
+export function makeAdminPlugins(demoWorkbenchIds: readonly string[] = []): AdminPlugin[] {
   return [
     { id: 'plugin-assistants', name: '助理运行组件', description: '提供组织助理的会话与能力配置。', enabled: true, version: '1.0.0', versions: ['1.0.0', '1.1.0'], dependencyIds: [], capabilityIds: ['assistant-org-documents', 'assistant-org-et-design'], loadStatus: '已加载' },
-    { id: 'plugin-workbenches', name: '业务工作台组件', description: '提供已交付的业务工作台入口。', enabled: true, version: '1.0.0', versions: ['1.0.0', '1.1.0'], dependencyIds: [], capabilityIds: ['workbench-design', 'workbench-project', 'workbench-trade', 'workbench-cost', 'workbench-tender', 'workbench-design-studio'], loadStatus: '已加载' },
+    { id: 'plugin-workbenches', name: '业务工作台组件', description: '提供已交付的业务工作台入口。', enabled: true, version: '1.0.0', versions: ['1.0.0', '1.1.0'], dependencyIds: [], capabilityIds: ['workbench-design', 'workbench-project', 'workbench-trade', 'workbench-cost', 'workbench-tender', 'workbench-design-studio', AO_WORKBENCH_ID, EID_WORKBENCH_ID, CODING_WORKBENCH_ID, ...demoWorkbenchIds], loadStatus: '已加载' },
     { id: 'plugin-documents', name: '文档工具组件', description: '提供文档总结与表格分析功能。', enabled: true, version: '1.0.0', versions: ['1.0.0', '1.1.0'], dependencyIds: ['plugin-assistants'], capabilityIds: ['skill-summary', 'tool-sheet'], loadStatus: '已加载' },
   ]
 }

@@ -102,7 +102,7 @@ const contextFile = computed(() => {
   if (activeDirectory.value?.spaceId === space) return directoryFiles.value.find(file => file.id === route.query.context)
 })
 const businessContext = computed(() => {
-  const workbench = platform.visibleWorkbenches.find(item => item.id === route.query.workbench)
+  const workbench = platform.openableWorkbenches.find(item => item.id === route.query.workbench)
   const record = workbench?.records.find(item => item.id === route.query.record)
   return workbench && record ? { workbench, record } : undefined
 })

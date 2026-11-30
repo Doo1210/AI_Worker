@@ -19,6 +19,8 @@ export function makeRouter(pinia: Pinia) {
       { path: '/work/workspace', component: () => import('@/views/WorkspaceView.vue') },
       { path: '/work/automations', name: 'personal-automations', component: () => import('@/views/PersonalAutomationsView.vue') },
       { path: '/work/resources', component: () => import('@/views/ResourcesView.vue') },
+      { path: '/work/resources/workbenches', name: 'asset-workbenches', component: () => import('@/views/AssetDirectoryView.vue'), props: { directory: 'workbench' } },
+      { path: '/work/resources/connectors', name: 'asset-connectors', component: () => import('@/views/AssetDirectoryView.vue'), props: { directory: 'connector' } },
       { path: '/work/resources/manage/:id?', name: 'resource-management', component: () => import('@/views/AdminView.vue') },
       { path: '/work/workbenches/manage/:id', redirect: to => ({ name: 'admin-workbenches', params: { id: to.params.id }, query: { tab: 'configuration' } }) },
       { path: '/work/workbenches/:id?', name: 'workbench', component: () => import('@/views/WorkbenchView.vue') },
@@ -40,6 +42,7 @@ export function makeRouter(pinia: Pinia) {
       { path: '/admin/workbenches/:id?', name: 'admin-workbenches', component: adminCatalogView },
       { path: '/admin/employees/:id?', name: 'admin-employees', component: adminCatalogView },
       { path: '/admin/resources/:id?', name: 'admin-resources', component: adminCatalogView },
+      { path: '/admin/asset-requests', name: 'admin-asset-requests', component: () => import('@/views/AdminAssetRequestsView.vue') },
       { path: '/admin/capabilities/:id?', name: 'admin-capabilities', component: adminCatalogView },
       { path: '/admin/connections/:id?', name: 'admin-connections', component: () => import('@/views/AdminConnectionsView.vue') },
       { path: '/admin/runs', name: 'admin-scenario-runs', component: () => import('@/views/AdminScenarioRunsView.vue') },
@@ -58,7 +61,7 @@ export function makeRouter(pinia: Pinia) {
     }
 
     if (to.name === 'workbench' && !to.params.id) {
-      const first = usePlatformStore(pinia).visibleWorkbenches[0]
+      const first = usePlatformStore(pinia).workbenchNavigationItems[0]
       return first ? { name: 'workbench', params: { id: first.id }, replace: true } : true
     }
 

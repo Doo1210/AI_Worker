@@ -148,8 +148,9 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
 }
 .sidebar-scroll { overflow-y: auto; overscroll-behavior: contain; flex: 1; min-height: 0; padding: 12px 14px; }
 .sidebar-nav { display: grid; gap: 3px; }
+.asset-nav-divider { margin: 6px 4px; border: 0; border-top: 1px solid var(--line); }
 .new-chat {
-  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 9px 12px;
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 6px 12px;
   margin-bottom: 10px; border: 1px solid var(--accent); border-radius: var(--radius-pill);
   background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 650;
 }
@@ -193,6 +194,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
   --page-body-start: 8px;
 }
 .page-body { min-width: 0; padding: var(--page-body-start, 12px) var(--page-control-inline, 12px) 12px; }
+.asset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 13px; }
 .page-header, .page-toolbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; margin-bottom: 10px;
 }
@@ -341,8 +343,8 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
 .is-compact :is(.new-chat, .side-link) > span,
 .is-compact .workbench-section .history-link > span { display: none; }
 .is-compact :is(.new-chat, .side-link) { justify-content: center; padding-inline: 0; }
-.is-compact :is(.new-chat, .side-link) { min-height: 36px; }
-.is-compact .new-chat { min-height: 40px; margin-bottom: 8px; }
+.is-compact .side-link { min-height: 36px; }
+.is-compact .new-chat { margin-bottom: 8px; }
 .is-compact .workbench-section, .compact-recent-section { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .is-compact .workbench-section .history-link { justify-content: center; min-height: 36px; padding-inline: 0; }
 .compact-recent-trigger { width: 100%; border: 0; background: transparent; }

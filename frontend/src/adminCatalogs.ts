@@ -1,4 +1,5 @@
 import type { AdminCapability } from '@/stores/organizationAdmin'
+import { resourceTypes } from '@/resourceNavigation'
 
 interface AdminCatalog {
   title: string
@@ -16,7 +17,7 @@ export const adminCatalogs = {
   },
   'admin-resources': {
     title: '组织资源',
-    types: ['模型', '技能', 'MCP', '知识', '工具'],
+    types: resourceTypes,
   },
 } satisfies Record<string, AdminCatalog>
 

@@ -1,18 +1,21 @@
 import { capabilityNodes, dependencyIssues } from '@/adminDependencies'
+import { defaultWorkbenchIds, demoWorkbenchIds, isAssetDiscoverable, type AssetAccessRequest } from '@/assetAccess'
 import { useAdminUsageStore } from './adminUsage'
+import { assetDiscoverySampleVersion, makeAssetDiscoverySamples, previousSampleModelNames } from './assetDiscoverySample'
 import { computed, reactive, shallowRef, toRefs, watch } from 'vue'
 import { defineStore } from 'pinia'
 import {
   ET_DESIGN_ASSISTANT_ID, ET_DESIGN_WORKBENCH_ID,
   makeSampleEtDesignAssistant, makeSampleSharedAssistants, makeSampleState,
 } from './sample'
-import { COST_WORKBENCH_ID, TRADE_WORKBENCH_ID } from './workbenchScenarios'
+import { AO_WORKBENCH_ID, CODING_WORKBENCH_ID, COST_WORKBENCH_ID, EID_WORKBENCH_ID, TRADE_WORKBENCH_ID } from './workbenchScenarios'
 import { TENDER_WORKBENCH_ID } from './tenderSample'
 import { DESIGN_STUDIO_WORKBENCH_ID } from './designStudio'
 import { PROJECT_WORKBENCH_ID } from './projectWorkbench'
 import { draftOfficeDocument } from '@/officeDocument'
 import { orderConversationsByActivity } from '@/conversationOrder'
-import { conversationDirectoryDisplay, workspaceFolderTree, type ResolvedWorkspaceDirectory, type WorkspaceDirectory } from '@/workspaceDirectory'
+import { conversationDirectoryDisplay, validWorkspaceEntryName, workspaceFolderTree, type ResolvedWorkspaceDirectory, type WorkspaceDirectory } from '@/workspaceDirectory'
+import { isWorkspaceTextFile, planWorkspaceTextFiles, workspaceFileSizeLimit, workspaceTotalSizeLimit, type WorkspaceTextWrite } from '@/workspaceTextFiles'
 import { type OrganizationRole, type RoleAssignment } from './organizationRoles'
 import { etWorkspaceId, useSharedWorkspacesStore } from './sharedWorkspaces'
 import {
@@ -110,7 +113,7 @@ export interface WorkspaceFile {
   size: number
   content: string
   updatedAt: string
-  source: 'upload' | 'assistant' | 'sample'
+  source: 'upload' | 'assistant' | 'sample' | 'coding'
   folderId?: string
   dataUrl?: string
 }
@@ -126,7 +129,7 @@ interface ArtifactSaveOptions {
 export interface Resource extends OrganizationCapabilityFields {
   id: string
   name: string
-  type: '模型' | '技能' | 'MCP' | '知识' | '工具'
+  type: '模型' | '技能' | '工具' | 'MCP' | '知识' | '可调用服务'
   description: string
   scope: 'personal' | 'organization' | 'shared'
   ownerId: string
@@ -213,6 +216,8 @@ export interface PlatformState {
   threads: EmployeeThread[]
   tasks: Task[]
   workbenches: Workbench[]
+  assetAccessRequests: AssetAccessRequest[]
+  assetDiscoverySampleVersion: number
   organizationPlugins: AdminPlugin[]
   organizationConnections: AdminConnection[]
   organizationChanges: AdminChange[]
@@ -228,16 +233,12 @@ export const nowIso = () => new Date().toISOString()
 export const generalAssistantName = '通用助理'
 export const makeId = (prefix = 'item') => `${prefix}-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`
 
-function validWorkspaceEntryName(name: string) {
-  return !!name && !/[<>:"/\\|?*\x00-\x1f\x7f]/.test(name) && !name.endsWith('.')
-    && !/^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(name)
-}
-
 function persistState(state: PlatformState) {
   try {
     localStorage.setItem(storageKey, JSON.stringify(state))
+    return true
   } catch {
-    // The open session stays usable when storage is unavailable or quota is exhausted.
+    return false
   }
 }
 
@@ -314,6 +315,55 @@ function migrateSampleConversationTimes(conversations: Conversation[], examples:
   return changed
 }
 
+function migrateSampleModelNames(state: PlatformState, sampleResources: readonly Resource[]) {
+  const modelNames = new Map(sampleResources.filter(item => item.type === '模型').map(item => [item.id, item.name]))
+
+  function rename(id: string, entry: { name: string }) {
+    const name = modelNames.get(id)
+    if (name && previousSampleModelNames.get(id)?.includes(entry.name)) entry.name = name
+  }
+
+  for (const model of state.resources.filter(item => item.type === '模型' && previousSampleModelNames.has(item.id))) {
+    rename(model.id, model)
+    for (const snapshot of Object.values(model.versionSnapshots ?? {})) rename(model.id, snapshot)
+  }
+  for (const { asset } of state.assetAccessRequests) {
+    if (asset.kind === 'resource' && asset.type === '模型') rename(asset.id, asset)
+  }
+}
+
+function migrateAssetDiscoverySamples(state: PlatformState, sampleResources: readonly Resource[], previousVersion?: number) {
+  const installedVersion = typeof previousVersion === 'number' ? previousVersion : 0
+  if (installedVersion >= assetDiscoverySampleVersion) return false
+  const { resources, workbenches, connections, approvals } = makeAssetDiscoverySamples(installedVersion)
+  const activeMembers = new Set(state.users.filter(user => user.status !== 'disabled').map(user => user.id))
+  const newResources = resources.filter(example => (example.scope === 'organization' || activeMembers.has(example.ownerId))
+    && !state.resources.some(item => item.id === example.id))
+  const newWorkbenches = workbenches.filter(example => !state.workbenches.some(item => item.id === example.id))
+  for (const asset of [...newResources, ...newWorkbenches]) {
+    asset.allowedUserIds = asset.allowedUserIds.filter(id => activeMembers.has(id))
+    if ('scope' in asset && asset.scope !== 'organization') continue
+    for (const memberId of asset.allowedUserIds) {
+      const grants = state.organizationDirectGrants[memberId]
+      if (Array.isArray(grants) && !grants.includes(asset.id)) grants.push(asset.id)
+    }
+  }
+  state.resources.push(...newResources)
+  state.workbenches.push(...newWorkbenches)
+  state.organizationConnections.push(...connections.filter(example => !state.organizationConnections.some(item => item.id === example.id)))
+  state.assetAccessRequests.push(...approvals.filter(example => activeMembers.has(example.memberId)
+    && state.users.some(user => user.id === example.reviewerId)
+    && !state.assetAccessRequests.some(request => request.memberId === example.memberId
+      && request.asset.kind === example.asset.kind && request.asset.id === example.asset.id)))
+  const workbenchPlugin = state.organizationPlugins.find(item => item.id === 'plugin-workbenches')
+  if (workbenchPlugin && newWorkbenches.length) {
+    workbenchPlugin.capabilityIds = [...new Set([...workbenchPlugin.capabilityIds, ...newWorkbenches.map(item => item.id)])]
+  }
+  if (installedVersion < 5) migrateSampleModelNames(state, sampleResources)
+  state.assetDiscoverySampleVersion = assetDiscoverySampleVersion
+  return true
+}
+
 function loadState(): PlatformState {
   try {
     const saved = localStorage.getItem(storageKey)
@@ -322,6 +372,9 @@ function loadState(): PlatformState {
       const seed = makeSampleState()
       if (Array.isArray(parsed.users) && parsed.users.length) {
         const state = { ...seed, ...parsed }
+        state.assetAccessRequests = Array.isArray(parsed.assetAccessRequests) ? parsed.assetAccessRequests : seed.assetAccessRequests
+        state.resources = Array.isArray(parsed.resources) ? parsed.resources : seed.resources
+        state.organizationConnections = Array.isArray(parsed.organizationConnections) ? parsed.organizationConnections : seed.organizationConnections
         state.conversations = Array.isArray(parsed.conversations) ? parsed.conversations : seed.conversations
         const migratedConversationTimes = migrateSampleConversationTimes(state.conversations, seed.conversations)
         state.organizationDepartments = Array.isArray(parsed.organizationDepartments) ? parsed.organizationDepartments : seed.organizationDepartments
@@ -342,9 +395,17 @@ function loadState(): PlatformState {
         const removedWorkbenches = existingWorkbenches.length < savedWorkbenches.length
         const workbenchIds = new Set(existingWorkbenches.map(item => item.id))
         const newWorkbenches = seed.workbenches
-          .filter(item => [COST_WORKBENCH_ID, TENDER_WORKBENCH_ID, TRADE_WORKBENCH_ID, DESIGN_STUDIO_WORKBENCH_ID, PROJECT_WORKBENCH_ID].includes(item.id) && !workbenchIds.has(item.id))
+          .filter(item => [AO_WORKBENCH_ID, EID_WORKBENCH_ID, CODING_WORKBENCH_ID, COST_WORKBENCH_ID, TENDER_WORKBENCH_ID, TRADE_WORKBENCH_ID, DESIGN_STUDIO_WORKBENCH_ID, PROJECT_WORKBENCH_ID].includes(item.id) && !workbenchIds.has(item.id))
           .map(item => ({ ...item, allowedUserIds: item.allowedUserIds.filter(id => userIds.has(id)) }))
         state.workbenches = [...existingWorkbenches, ...newWorkbenches]
+        const workbenchPlugin = state.organizationPlugins.find(item => item.id === 'plugin-workbenches')
+        for (const workbench of newWorkbenches.filter(item => [AO_WORKBENCH_ID, EID_WORKBENCH_ID, CODING_WORKBENCH_ID].includes(item.id))) {
+          if (workbenchPlugin && !workbenchPlugin.capabilityIds.includes(workbench.id)) workbenchPlugin.capabilityIds.push(workbench.id)
+          for (const userId of workbench.allowedUserIds) {
+            const grants = state.organizationDirectGrants[userId]
+            if (Array.isArray(grants) && !grants.includes(workbench.id)) grants.push(workbench.id)
+          }
+        }
         let migratedWorkbenchConfiguration = false
         for (const item of state.workbenches) migratedWorkbenchConfiguration = migrateWorkbenchConfiguration(item) || migratedWorkbenchConfiguration
         const designWorkbench = state.workbenches.find(item => item.id === ET_DESIGN_WORKBENCH_ID)
@@ -375,7 +436,8 @@ function loadState(): PlatformState {
           })
         }
         const migratedEtPair = migrateEtDesignPair(state, designWorkbench)
-        if (migrateAssistantSharing || removedWorkbenches || newWorkbenches.length || migratedEtPair || migratedDepartments || migratedWorkbenchConfiguration || migratedConversationTimes) persistState(state)
+        const migratedDiscoverySamples = migrateAssetDiscoverySamples(state, seed.resources, parsed.assetDiscoverySampleVersion)
+        if (migrateAssistantSharing || removedWorkbenches || newWorkbenches.length || migratedEtPair || migratedDepartments || migratedWorkbenchConfiguration || migratedConversationTimes || migratedDiscoverySamples) persistState(state)
         return state
       }
     }
@@ -439,6 +501,7 @@ function draftReply(prompt: string, name: string, sourceNames: string[], resourc
 
 export const usePlatformStore = defineStore('platform', () => {
   const state = reactive(loadState())
+  const workbenchShortcuts = reactive(new Map<string, string[]>())
   const etDrawingLaunch = shallowRef<{ id: string; userId: string; context: EtDrawingContext }>()
   const pendingConversations = new Set<string>()
   const pendingThreads = new Set<string>()
@@ -481,6 +544,42 @@ export const usePlatformStore = defineStore('platform', () => {
   const visibleWorkbenches = computed(() => state.workbenches.filter(item => item.status === 'active'
     && item.allowedUserIds.includes(currentUser.value.id)
     && isReady(item.id)))
+  const defaultWorkbenches = computed(() => state.workbenches.filter(item => defaultWorkbenchIds.has(item.id))
+    .sort((left, right) => Number(right.id === CODING_WORKBENCH_ID) - Number(left.id === CODING_WORKBENCH_ID)))
+  const workbenchCatalogItems = computed(() => [
+    ...defaultWorkbenches.value,
+    ...[...demoWorkbenchIds].flatMap(id => state.workbenches.find(item => item.id === id) ?? []),
+  ])
+  const openableWorkbenches = computed(() => {
+    const shortcutIds = workbenchShortcuts.get(currentUser.value.id) ?? []
+    const authorizedIds = new Set(visibleWorkbenches.value.map(item => item.id))
+    return state.workbenches.filter(item => authorizedIds.has(item.id) || (
+      demoWorkbenchIds.has(item.id) && shortcutIds.includes(item.id)
+      && item.status === 'active' && isAssetDiscoverable(item)
+      && !dependencyIssues(item.id, nodes.value, state.organizationConnections, state.organizationPlugins).length
+    ))
+  })
+  const workbenchNavigationItems = computed(() => {
+    const memberId = currentUser.value.id
+    const available = new Set(openableWorkbenches.value.map(item => item.id))
+    const defaults = defaultWorkbenches.value.filter(item => available.has(item.id))
+    const shortcutIds = workbenchShortcuts.get(memberId) ?? []
+    const shortcuts = shortcutIds.flatMap(id => {
+      if (defaults.some(item => item.id === id)) return []
+      const item = workbenchCatalogItems.value.find(workbench => workbench.id === id)
+      if (!item || item.status !== 'active' || !isAssetDiscoverable(item)) return []
+      const latestRequest = state.assetAccessRequests.find(request => request.memberId === memberId
+        && request.asset.kind === 'workbench' && request.asset.id === id)
+      return available.has(id) || latestRequest?.status === 'pending' ? [item] : []
+    })
+    return [...defaults, ...shortcuts].map(item => ({ ...item, canOpen: available.has(item.id) }))
+  })
+
+  function rememberWorkbenchShortcut(id: string) {
+    const memberId = currentUser.value.id
+    const shortcuts = workbenchShortcuts.get(memberId) ?? []
+    if (!shortcuts.includes(id)) workbenchShortcuts.set(memberId, [...shortcuts, id])
+  }
 
   watch(state, () => persistState(state), { deep: true })
 
@@ -663,8 +762,59 @@ export const usePlatformStore = defineStore('platform', () => {
     }
   }
 
+  function addWorkspaceTextFiles(
+    rootId: string | undefined, entries: Iterable<[string, string]>, source: WorkspaceFile['source'], rootFolder?: WorkspaceFolder,
+  ) {
+    const userId = currentUser.value.id
+    const folders = rootFolder ? [...myFolders.value, rootFolder] : myFolders.value
+    const additions = planWorkspaceTextFiles(folders, myFiles.value, rootId, entries, () => makeId('folder'))
+    if (!additions) return
+    const updatedAt = nowIso()
+    const addedFiles: WorkspaceFile[] = additions.files.map(file => ({
+      ...file, updatedAt, userId, id: makeId('file'), source,
+    }))
+    const files = [...state.files, ...addedFiles]
+    if (files.reduce((total, file) => total + file.size, 0) > workspaceTotalSizeLimit) return
+    const workspaceFolders = [...state.workspaceFolders, ...(rootFolder ? [rootFolder] : []),
+      ...additions.folders.map(folder => ({ ...folder, userId, updatedAt }))]
+    if (!persistState({ ...state, files, workspaceFolders })) return
+    state.files = files
+    state.workspaceFolders = workspaceFolders
+    return addedFiles
+  }
+
+  function importWorkspaceTextProject(id: string, name: string, entries: Record<string, string>, source: 'sample' | 'upload') {
+    if (myFolders.value.some(folder => folder.id === id)) return true
+    const original = validWorkspaceEntryName(name.trim()) ? name.trim() : 'Coding 项目'
+    let uniqueName = original
+    for (let suffix = 2; workspaceDirectoryHasName(uniqueName); suffix++) uniqueName = `${original} (${suffix})`
+    const folder = { id, name: uniqueName, userId: currentUser.value.id, updatedAt: nowIso() }
+    return !!addWorkspaceTextFiles(id, Object.entries(entries), source, folder)
+  }
+
+  function writeWorkspaceTextFile(directory: WorkspaceDirectory, change: WorkspaceTextWrite): string | undefined {
+    if (directory.spaceId !== undefined) {
+      return useSharedWorkspacesStore().writeWorkspaceTextFile(directory.spaceId, directory.folderId, change)
+    }
+    const resolved = resolveConversationDirectory(directory)
+    if (!resolved?.canWrite) return
+    if ('path' in change) return addWorkspaceTextFiles(directory.folderId, [[change.path, '']], 'coding')?.[0]?.id
+
+    const file = resolved.files.find(item => item.id === change.fileId)
+    if (!file || !isWorkspaceTextFile(file) || file.content !== change.before) return
+    const size = new Blob([change.content]).size
+    const userId = currentUser.value.id
+    if (size > workspaceFileSizeLimit || state.files.reduce((total, item) =>
+      total + (item.id === file.id && item.userId === userId ? 0 : item.size), size) > workspaceTotalSizeLimit) return
+    const files = state.files.map(item => item.id === file.id && item.userId === userId
+      ? { ...item, content: change.content, size, updatedAt: nowIso() } : item)
+    if (!persistState({ ...state, files })) return
+    state.files = files
+    return file.id
+  }
+
   function canUseEtDrawingContext(context: EtDrawingContext) {
-    return visibleWorkbenches.value.some(workbench => workbench.id === ET_DESIGN_WORKBENCH_ID)
+    return openableWorkbenches.value.some(workbench => workbench.id === ET_DESIGN_WORKBENCH_ID)
       && (!context.reviewVersion || useSharedWorkspacesStore().canAccess(etWorkspaceId))
   }
 
@@ -905,10 +1055,12 @@ export const usePlatformStore = defineStore('platform', () => {
     ...toRefs(state), currentUser, myAssistants, sharedAssistants, organizationAssistants,
     visibleAssistants, myFiles, myFolders,
     visibleResources, personalConversations, visibleEmployees, employeeThreads, myTasks, visibleWorkbenches,
+    openableWorkbenches, workbenchNavigationItems, workbenchCatalogItems, rememberWorkbenchShortcut,
     setCurrentUser, savePersonalResource, assistantResourceBindings, copySharedAssistant, savePersonalAssistant, saveOrganizationAssistant,
-    createWorkspaceFolder, renameWorkspaceEntry, moveWorkspaceEntry, deleteWorkspaceEntry,
+    createWorkspaceFolder, renameWorkspaceEntry, moveWorkspaceEntry, deleteWorkspaceEntry, workspaceDirectoryHasName,
     canUseEtDrawingContext, prepareEtDrawingConversation, getEtDrawingLaunch,
-    resolveConversationDirectory, createConversation, setConversationArchived, sendConversationMessage, saveMessageFile,
+    resolveConversationDirectory, writeWorkspaceTextFile, importWorkspaceTextProject,
+    createConversation, setConversationArchived, sendConversationMessage, saveMessageFile,
     startEmployeeThread, sendEmployeeMessage, assignEmployeeTask, supplementEmployeeTask, advanceEmployeeTask,
   }
 })

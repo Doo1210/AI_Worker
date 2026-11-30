@@ -4,10 +4,11 @@ import { useAdminListQuery } from '@/adminListQuery'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  ArrowLeft, ArrowUpRight, BookOpen, Bot, Cpu, LayoutGrid, Plug, Search, Sparkles, Wrench,
+  ArrowLeft, ArrowUpRight, BookOpen, Bot, Cpu, LayoutGrid, Plug, Search, Server, Sparkles, Wrench,
 } from 'lucide-vue-next'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElSwitch } from 'element-plus'
 import { adminCatalogs, adminCapabilityLink, type AdminCatalogName } from '@/adminCatalogs'
+import { isAssetDiscoverable } from '@/assetAccess'
 import { useOrganizationAdminStore, type AdminCapability, type AdminConnection } from '@/stores/organizationAdmin'
 import AdminObjectChanges from '@/components/AdminObjectChanges.vue'
 import { useUnsavedChanges } from '@/useUnsavedChanges'
@@ -23,10 +24,10 @@ const showsUsage = (item: AdminCapability) => organization.canViewRuns && ['工�
 
 const typeIcons = {
   组织助理: Sparkles, 'AI 员工': Bot, 工作台: LayoutGrid, 模型: Cpu,
-  技能: Wrench, MCP: Plug, 知识: BookOpen, 工具: Wrench,
+  技能: Wrench, MCP: Plug, 知识: BookOpen, 工具: Wrench, 可调用服务: Server,
 }
 const connectionTypes: Partial<Record<AdminCapability['type'], AdminConnection['type']>> = {
-  模型: '模型', MCP: 'MCP', 工作台: '业务系统', 工具: '业务 API',
+  模型: '模型', MCP: 'MCP', 工作台: '业务系统', 工具: '业务 API', 可调用服务: '业务 API',
 }
 
 const search = field('q', '')
@@ -49,6 +50,15 @@ const typeFilter = computed(() => typeOptions.value.find(type => type === route.
 const selected = computed(() => organization.capabilities.find(item => item.id === route.params.id && typeOptions.value.includes(item.type)))
 const isWorkbench = computed(() => selected.value?.type === '工作台')
 const workbench = computed(() => isWorkbench.value ? platform.workbenches.find(item => item.id === selected.value?.id) : undefined)
+const discoverableAsset = computed(() => isWorkbench.value
+  ? platform.workbenchCatalogItems.find(item => item.id === selected.value?.id)
+  : platform.resources.find(item => item.scope === 'organization' && item.id === selected.value?.id))
+
+function updateDiscoverability(open: boolean) {
+  if (!discoverableAsset.value || !organization.setCapabilityDiscoverable(discoverableAsset.value.id, open)) {
+    ElMessage.warning('无法更新开放申请设置。')
+  }
+}
 const workbenchDraft = ref({ name: '', description: '', dependencyIds: [] as string[] })
 const dependenciesChecked = ref(false)
 const authorizationTitle = computed(() => isWorkbench.value ? '使用授权' : isAdmin.value ? '授权与职责' : '职责信息')
@@ -436,6 +446,13 @@ function saveActivation() {
               {{ selected.enabled ? '停用' : '启用' }}
             </el-button>
           </div>
+          <template v-if="isAdmin && discoverableAsset">
+            <div class="card-divider"></div>
+            <div class="control-row">
+              <div><strong>开放申请</strong><p class="muted">资产启用且就绪时，成员可在「发现」查看并申请。</p></div>
+              <ElSwitch :model-value="isAssetDiscoverable(discoverableAsset)" aria-label="开放申请" @change="updateDiscoverability($event === true)" />
+            </div>
+          </template>
           <template v-if="!isWorkbench">
           <div class="card-divider"></div>
           <el-form v-if="isAdmin && selected.availableVersions.length" label-position="top" @submit.prevent="versionOpen = true">

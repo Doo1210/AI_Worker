@@ -11,23 +11,29 @@ import TenderWorkbench from '@/components/TenderWorkbench.vue'
 import TradeWorkbench from '@/components/TradeWorkbench.vue'
 import WorkbenchAssistantSelect from '@/components/WorkbenchAssistantSelect.vue'
 import { useAdminUsageStore } from '@/stores/adminUsage'
+import { useAssetAccessStore } from '@/stores/assetAccess'
 import { generalAssistantName, nowIso, usePlatformStore } from '@/stores/platform'
 import { DESIGN_STUDIO_WORKBENCH_ID } from '@/stores/designStudio'
 import { PROJECT_WORKBENCH_ID } from '@/stores/projectWorkbench'
 import { ET_DESIGN_WORKBENCH_ID } from '@/stores/sample'
 import { TENDER_WORKBENCH_ID } from '@/stores/tenderSample'
-import { COST_WORKBENCH_ID, TRADE_WORKBENCH_ID } from '@/stores/workbenchScenarios'
+import { AO_WORKBENCH_ID, CODING_WORKBENCH_ID, COST_WORKBENCH_ID, EID_WORKBENCH_ID, TRADE_WORKBENCH_ID } from '@/stores/workbenchScenarios'
 import { provideWorkbenchAssistant } from '@/workbenchAssistant'
 
 const DesignStudioWorkbench = defineAsyncComponent(() => import('@/components/DesignStudioWorkbench.vue'))
+const AoWorkbench = defineAsyncComponent(() => import('@/components/AoWorkbench.vue'))
+const EidWorkbench = defineAsyncComponent(() => import('@/components/EidWorkbench.vue'))
+const CodingWorkbench = defineAsyncComponent(() => import('@/components/CodingWorkbench.vue'))
 const store = usePlatformStore()
+const access = useAssetAccessStore()
 const route = useRoute()
 const router = useRouter()
 const statuses = ['待处理', '处理中', '已完成'] as const
 type RecordStatus = typeof statuses[number]
 
 const workbenchId = computed(() => typeof route.params.id === 'string' ? route.params.id : '')
-const workbench = computed(() => store.visibleWorkbenches.find(item => item.id === workbenchId.value))
+const workbench = computed(() => store.openableWorkbenches.find(item => item.id === workbenchId.value))
+const applicationPending = computed(() => access.latestRequest({ id: workbenchId.value, kind: 'workbench' })?.status === 'pending')
 const { assistant } = provideWorkbenchAssistant(workbench)
 const record = computed(() => workbench.value?.records.find(item => item.id === route.query.record))
 const isDesignCanvas = computed(() => workbench.value?.id === ET_DESIGN_WORKBENCH_ID && !record.value)
@@ -84,7 +90,7 @@ watch([workbenchId, () => store.currentUser?.id], () => {
   searchText.value = ''
   statusFilter.value = ''
   categoryFilter.value = ''
-  if (workbench.value) useAdminUsageStore().record({ userId: store.currentUser.id, targetId: workbench.value.id, kind: 'workbench', operation: '打开工作台', status: '成功', inputTokens: 0, outputTokens: 0, priced: false, source: '原型操作', note: '工作台访问记录，不计入模型用量。' })
+  if (store.visibleWorkbenches.some(item => item.id === workbenchId.value)) useAdminUsageStore().record({ userId: store.currentUser.id, targetId: workbenchId.value, kind: 'workbench', operation: '打开工作台', status: '成功', inputTokens: 0, outputTokens: 0, priced: false, source: '原型操作', note: '工作台访问记录，不计入模型用量。' })
 }, { immediate: true })
 </script>
 
@@ -93,6 +99,9 @@ watch([workbenchId, () => store.currentUser?.id], () => {
     <template v-if="workbench">
       <EtDesignWorkbench v-if="isDesignCanvas" :key="store.currentUser.id" :page-title="workbench.name" />
       <DesignStudioWorkbench v-else-if="isDesignStudio" :key="store.currentUser.id" :user-id="store.currentUser.id" :page-title="workbench.name" />
+      <AoWorkbench v-else-if="workbench.id === AO_WORKBENCH_ID" :key="store.currentUser.id" :user-id="store.currentUser.id" :page-title="workbench.name" />
+      <EidWorkbench v-else-if="workbench.id === EID_WORKBENCH_ID" :key="store.currentUser.id" :user-id="store.currentUser.id" :page-title="workbench.name" />
+      <CodingWorkbench v-else-if="workbench.id === CODING_WORKBENCH_ID" :key="store.currentUser.id" :user-id="store.currentUser.id" :page-title="workbench.name" />
       <CostWorkbench v-else-if="isCostWorkbench" :page-title="workbench.name" />
       <TenderWorkbench v-else-if="workbench.id === TENDER_WORKBENCH_ID" :key="store.currentUser.id" :user-id="store.currentUser.id" :page-title="workbench.name" />
       <TradeWorkbench v-else-if="isTradeWorkbench" :page-title="workbench.name" />
@@ -183,7 +192,7 @@ watch([workbenchId, () => store.currentUser?.id], () => {
       <PageHeader title="工作台" />
       <div class="workbench-empty">
         <el-icon aria-hidden="true"><Grid /></el-icon>
-        <h2>{{ workbenchId ? '此工作台未向当前账号开放' : '暂无可用工作台' }}</h2>
+        <h2>{{ applicationPending ? '工作台申请审核中' : workbenchId ? '此工作台未向当前账号开放' : '暂无可用工作台' }}</h2>
       </div>
     </template>
   </section>

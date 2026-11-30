@@ -1,10 +1,8 @@
-import { BookOpen, Cable, Cpu, Layers3, LibraryBig, Wrench, type LucideIcon } from 'lucide-vue-next'
+import { BookOpen, Cable, Cpu, Layers3, Server, Wrench, type LucideIcon } from 'lucide-vue-next'
 import type { LocationQueryRaw } from 'vue-router'
 import type { Resource } from '@/stores/platform'
 
-export const resourceTypes = ['模型', '技能', 'MCP', '知识', '工具'] as const satisfies readonly Resource['type'][]
-
-export type ResourceScopeFilter = 'all' | 'own' | 'shared'
+export const resourceTypes = ['模型', '技能', '工具', 'MCP', '知识', '可调用服务'] as const satisfies readonly Resource['type'][]
 
 const resourceIcons = {
   模型: Cpu,
@@ -12,28 +10,26 @@ const resourceIcons = {
   MCP: Cable,
   知识: BookOpen,
   工具: Wrench,
+  可调用服务: Server,
 } satisfies Record<Resource['type'], LucideIcon>
 
-export const resourceTypeItems = [
-  { type: undefined, label: '全部资源', icon: LibraryBig },
-  ...resourceTypes.map(type => ({ type, label: type, icon: resourceIcons[type] })),
-]
+export const resourceTypeItems = resourceTypes.map(type => ({ type, label: type, icon: resourceIcons[type] }))
+export const assetNavigationItems = resourceTypeItems.filter(item => item.type !== '可调用服务')
 
 export function resourceTypeFromQuery(query: LocationQueryRaw) {
-  return resourceTypes.find(type => type === query.type)
+  return resourceTypes.find(type => type === query.type) ?? resourceTypes[0]
 }
 
-export function resourceScopeFromQuery(query: LocationQueryRaw): ResourceScopeFilter {
-  return query.scope === 'own' || query.scope === 'shared' ? query.scope : 'all'
+export function isAssetDiscovery(query: LocationQueryRaw) {
+  return query.tab === 'discover'
 }
 
-export function resourceLibraryLocation(query: LocationQueryRaw, type?: Resource['type']) {
-  const scope = resourceScopeFromQuery(query)
+export function resourceLibraryLocation(query: LocationQueryRaw, type: Resource['type']) {
   return {
     path: '/work/resources',
     query: {
-      type,
-      scope: scope === 'all' ? undefined : scope,
+      type: type === resourceTypes[0] ? undefined : type,
+      tab: type === resourceTypeFromQuery(query) && isAssetDiscovery(query) ? 'discover' : undefined,
       q: type === resourceTypeFromQuery(query) && typeof query.q === 'string' ? query.q : undefined,
     },
   }

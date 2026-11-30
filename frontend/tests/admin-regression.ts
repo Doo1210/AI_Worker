@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
+import { demoWorkbenchIds } from '@/assetAccess'
 import { usePlatformStore } from '@/stores/platform'
 import { capabilityResponsibilities, useOrganizationAdminStore } from '@/stores/organizationAdmin'
 import { useAdminRuntimeStore } from '@/stores/adminRuntime'
 import { useAdminOverviewStore } from '@/stores/adminOverview'
 import { capabilityNodes, dependencyIssues } from '@/adminDependencies'
+import { useAssetAccessStore } from '@/stores/assetAccess'
+import { makeAssetDiscoverySamples } from '@/stores/assetDiscoverySample'
 
 const storage = new Map<string, string>()
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) } })
@@ -171,4 +174,250 @@ setActivePinia(createPinia())
 const reloadedWorkbench = usePlatformStore().workbenches.find(item => item.id === workbench.id)!
 assert.equal(reloadedWorkbench.name, '迁移后直接保存')
 assert.equal(reloadedWorkbench.description, '刷新后保留的说明', 'Reloading must preserve the administrator description')
-console.log('Admin regression checks passed: dependency recovery, plugin lifecycle, credential isolation, role boundaries, immediate workbench settings, assistant/resource versions, saved-data migration, and unified usage.')
+
+storage.clear()
+setActivePinia(createPinia())
+const requestPlatform = usePlatformStore()
+const requestAdmin = useOrganizationAdminStore()
+const assetAccess = useAssetAccessStore()
+const knowledge = { id: 'knowledge-design', kind: 'resource' } as const
+const coding = { id: 'workbench-coding', kind: 'workbench' } as const
+const connector = { id: '企业消息', kind: 'connector' } as const
+
+assert(requestAdmin.updateMemberRole('zhou', { role: 'department-admin', managementDepartmentIds: ['department-service'], assignableCapabilityIds: [knowledge.id] }))
+const expectedWorkbenchNavigationIds = [coding.id, 'workbench-eid', 'workbench-ao']
+assert.deepEqual(requestPlatform.workbenchNavigationItems.map(item => item.id), expectedWorkbenchNavigationIds)
+const additionalWorkbenchId = 'demo-workbench-delivery-checklist'
+assert(requestAdmin.setCapabilityMembers(additionalWorkbenchId, ['lin']))
+assert(requestPlatform.visibleWorkbenches.some(item => item.id === additionalWorkbenchId))
+assert(!assetAccess.discoveryEntries.some(({ asset }) => asset.id === additionalWorkbenchId))
+assert.deepEqual(requestPlatform.workbenchNavigationItems.map(item => item.id), expectedWorkbenchNavigationIds)
+assert(requestAdmin.setCapabilityMembers(additionalWorkbenchId, []))
+const etWorkbench = { id: 'workbench-design', kind: 'workbench' } as const
+assert(assetAccess.addWorkbenchShortcut(etWorkbench))
+assert(!assetAccess.addWorkbenchShortcut(etWorkbench))
+assert.deepEqual(requestPlatform.workbenchNavigationItems.map(item => item.id), [...expectedWorkbenchNavigationIds, etWorkbench.id])
+assert.equal(assetAccess.latestRequest(etWorkbench), undefined)
+requestPlatform.setCurrentUser('song')
+const requestableAssets = assetAccess.discoveryEntries.filter(({ asset }) => assetAccess.canRequest(asset) || assetAccess.canAddWorkbenchShortcut(asset))
+for (const type of ['模型', '技能', '工具', 'MCP', '知识', '工作台', '连接器']) {
+  assert(requestableAssets.filter(({ asset }) => asset.type === type).length >= 6, `${type} must have at least six requestable examples`)
+}
+for (const [type, total] of Object.entries({ 模型: 10, 技能: 24, 工具: 24, MCP: 24, 知识: 24, 工作台: 9, 连接器: 12 })) {
+  assert.equal(assetAccess.discoveryEntries.filter(({ asset }) => asset.type === type).length, total)
+}
+for (const type of ['模型', '技能', '工具', 'MCP', '知识']) {
+  const resources = requestPlatform.visibleResources.filter(item => item.type === type)
+  assert(resources.length >= (type === '模型' ? 3 : 9))
+  assert.deepEqual(new Set(resources.map(item => item.scope)), new Set(['personal', 'shared', 'organization']))
+}
+assert(!requestPlatform.visibleResources.some(item => item.id === 'demo-mine-personal-model-lin'))
+assert.equal(requestPlatform.workbenchNavigationItems.length, 0)
+assert(!requestPlatform.openableWorkbenches.some(item => item.id === etWorkbench.id))
+const formalGrants = [...requestAdmin.directCapabilityIds('song')]
+const recordedRequests = requestPlatform.assetAccessRequests.length
+for (const id of demoWorkbenchIds) {
+  const demo = { id, kind: 'workbench' } as const
+  assert(!assetAccess.submitRequest(demo, '使用演示工作台'))
+  assert(assetAccess.addWorkbenchShortcut(demo))
+  assert(requestPlatform.openableWorkbenches.some(item => item.id === id))
+  assert.equal(requestPlatform.workbenchNavigationItems.find(item => item.id === id)?.canOpen, true)
+}
+assert.equal(requestPlatform.assetAccessRequests.length, recordedRequests)
+assert.deepEqual(requestAdmin.directCapabilityIds('song'), formalGrants)
+assert(!requestPlatform.visibleWorkbenches.some(item => item.id === etWorkbench.id))
+assert(assetAccess.discoveryEntries.filter(({ asset }) => asset.kind === 'connector' && assetAccess.hasAccess(asset, 'song')).length >= 3)
+assert.equal(requestableAssets.filter(({ asset }) => asset.type === '可调用服务').length, 5)
+assert(!assetAccess.submitRequest({ id: 'skill-weekly', kind: 'resource' }, '申请私人资源'))
+assert(!assetAccess.submitRequest(knowledge, '   '))
+assert(assetAccess.submitRequest(knowledge, '用于设计复核'))
+const knowledgeRequest = assetAccess.latestRequest(knowledge)!
+assert(!assetAccess.submitRequest(knowledge, '重复申请'))
+assert(assetAccess.submitRequest(coding, '用于修订代码'))
+const codingRequest = assetAccess.latestRequest(coding)!
+assert.equal(requestPlatform.workbenchNavigationItems.find(item => item.id === coding.id)?.canOpen, false)
+assert(!requestPlatform.visibleWorkbenches.some(item => item.id === coding.id))
+assert(assetAccess.submitRequest(connector, '用于项目通知'))
+const connectorRequest = assetAccess.latestRequest(connector)!
+assert(!requestPlatform.visibleResources.some(item => item.id === knowledge.id))
+assert(!assetAccess.hasConnectorAccess('企业消息'))
+assert.equal(assetAccess.reviewQueue.length, 0)
+assert(assetAccess.reviewRequest(knowledgeRequest.id, 'approved', ''))
+
+requestPlatform.setCurrentUser('zhou')
+assert.deepEqual(requestPlatform.workbenchNavigationItems.map(item => item.id), expectedWorkbenchNavigationIds)
+assert.deepEqual(assetAccess.reviewQueue.map(request => request.id), [knowledgeRequest.id])
+assert(assetAccess.reviewRequest(codingRequest.id, 'approved', ''))
+assert.equal(assetAccess.reviewRequest(knowledgeRequest.id, 'approved', ''), '')
+assert(requestAdmin.directCapabilityIds('song').includes(knowledge.id))
+
+requestPlatform.setCurrentUser('lin')
+assert(requestAdmin.setCapabilityDiscoverable(coding.id, false))
+assert(assetAccess.reviewRequest(codingRequest.id, 'approved', ''))
+assert(assetAccess.reviewRequest(codingRequest.id, 'rejected', ' '))
+assert.equal(assetAccess.reviewRequest(codingRequest.id, 'rejected', '等待项目开通'), '')
+assert(assetAccess.reviewRequest(codingRequest.id, 'approved', ''))
+assert(!assetAccess.discoveryEntries.some(entry => entry.asset.id === coding.id))
+requestPlatform.setCurrentUser('song')
+assert(assetAccess.discoveryEntries.some(entry => entry.asset.id === coding.id && !entry.listed))
+assert(!requestPlatform.workbenchNavigationItems.some(item => item.id === coding.id))
+assert(!assetAccess.submitRequest(coding, '项目已开通'))
+requestPlatform.setCurrentUser('lin')
+assert(requestAdmin.setCapabilityDiscoverable(coding.id, true))
+assert.equal(assetAccess.reviewRequest(connectorRequest.id, 'approved', ''), '')
+
+requestPlatform.setCurrentUser('song')
+assert.equal(assetAccess.latestRequest(coding)?.note, '等待项目开通')
+assert(assetAccess.hasConnectorAccess('企业消息'))
+assert(requestPlatform.visibleResources.some(item => item.id === knowledge.id))
+assert(assetAccess.submitRequest(coding, '项目已开通'))
+const newCodingRequest = assetAccess.latestRequest(coding)!
+requestPlatform.setCurrentUser('lin')
+assert.equal(assetAccess.reviewRequest(newCodingRequest.id, 'approved', ''), '')
+requestPlatform.setCurrentUser('song')
+await nextTick()
+setActivePinia(createPinia())
+assert(usePlatformStore().workbenchNavigationItems.some(item => item.id === coding.id))
+assert(!usePlatformStore().openableWorkbenches.some(item => item.id === etWorkbench.id))
+assert(useAssetAccessStore().canAddWorkbenchShortcut(etWorkbench))
+assert(useAssetAccessStore().hasConnectorAccess('企业消息'))
+assert.equal(useAssetAccessStore().latestRequest(coding)?.status, 'approved')
+assert(!useAssetAccessStore().hasConnectorAccess('demo-connector-project-notifications'))
+assert(!useAssetAccessStore().connectorConnections('企业消息').some(connection => connection.id === 'connection-demo-project-notifications'))
+usePlatformStore().setCurrentUser('lin')
+assert.deepEqual(usePlatformStore().workbenchNavigationItems.map(item => item.id), expectedWorkbenchNavigationIds)
+usePlatformStore().setCurrentUser('song')
+
+const discoveryExamples = makeAssetDiscoverySamples()
+const beforeDiscoveryUpgrade = JSON.parse(storage.get('ai-worker-platform-prototype-v2')!) as ReturnType<typeof usePlatformStore>['$state']
+delete (beforeDiscoveryUpgrade as Partial<typeof beforeDiscoveryUpgrade>).assetDiscoverySampleVersion
+const preservedService = beforeDiscoveryUpgrade.resources.find(item => item.id === 'demo-service-drawing-check')!
+preservedService.name = '自定义图纸校核服务'
+preservedService.discoverable = false
+beforeDiscoveryUpgrade.resources = beforeDiscoveryUpgrade.resources.filter(item => item.id === preservedService.id || !discoveryExamples.resources.some(example => example.id === item.id))
+beforeDiscoveryUpgrade.workbenches = beforeDiscoveryUpgrade.workbenches.filter(item => !discoveryExamples.workbenches.some(example => example.id === item.id))
+beforeDiscoveryUpgrade.organizationConnections = beforeDiscoveryUpgrade.organizationConnections.filter(item => !discoveryExamples.connections.some(example => example.id === item.id))
+storage.set('ai-worker-platform-prototype-v2', JSON.stringify(beforeDiscoveryUpgrade))
+setActivePinia(createPinia())
+const upgradedDiscovery = usePlatformStore()
+assert.equal(upgradedDiscovery.resources.find(item => item.id === preservedService.id)?.name, preservedService.name)
+assert.equal(upgradedDiscovery.resources.find(item => item.id === preservedService.id)?.discoverable, false)
+assert(discoveryExamples.resources.every(example => upgradedDiscovery.resources.filter(item => item.id === example.id).length === 1))
+assert(discoveryExamples.workbenches.every(example => upgradedDiscovery.workbenches.some(item => item.id === example.id)))
+assert(discoveryExamples.connections.every(example => upgradedDiscovery.organizationConnections.some(item => item.id === example.id)))
+assert.equal(useAssetAccessStore().latestRequest(coding)?.status, 'approved')
+
+const versionTwoExamples = makeAssetDiscoverySamples(1)
+const beforeVersionTwo = JSON.parse(storage.get('ai-worker-platform-prototype-v2')!) as typeof beforeDiscoveryUpgrade
+beforeVersionTwo.assetDiscoverySampleVersion = 1
+beforeVersionTwo.resources = beforeVersionTwo.resources.filter(item => item.id !== 'demo-model-code-review' && item.id !== 'demo-model-long-document')
+const preservedApproval = versionTwoExamples.approvals.find(request => request.memberId === 'song')!
+const storedApproval = beforeVersionTwo.assetAccessRequests.find(request => request.id === preservedApproval.id)!
+storedApproval.status = 'rejected'
+storedApproval.note = '保留原审核结果'
+storage.set('ai-worker-platform-prototype-v2', JSON.stringify(beforeVersionTwo))
+setActivePinia(createPinia())
+const upgradedVersionTwo = usePlatformStore()
+assert(upgradedVersionTwo.resources.some(item => item.id === 'demo-model-code-review'))
+assert(!upgradedVersionTwo.resources.some(item => item.id === 'demo-model-long-document'))
+assert.equal(useAssetAccessStore().latestRequest({ id: preservedApproval.asset.id, kind: 'connector' })?.note, '保留原审核结果')
+assert(!useAssetAccessStore().hasConnectorAccess(preservedApproval.asset.id))
+
+const beforeVersionThree = JSON.parse(storage.get('ai-worker-platform-prototype-v2')!) as typeof beforeDiscoveryUpgrade
+beforeVersionThree.assetDiscoverySampleVersion = 2
+const previousWorkbenchId = 'demo-mine-workbench-project-review'
+beforeVersionThree.workbenches.push({ id: previousWorkbenchId, name: '已保存的项目周会工作台', description: '原有配置', status: 'active', allowedUserIds: ['song'], records: [], icon: 'clipboard-list', color: '#365a96' })
+beforeVersionThree.organizationDirectGrants.song.push(previousWorkbenchId)
+beforeVersionThree.resources = beforeVersionThree.resources.filter(item => item.id !== 'demo-expanded-archive-policy' && item.id !== 'demo-mine-assigned-knowledge-reference')
+beforeVersionThree.organizationDirectGrants.song = beforeVersionThree.organizationDirectGrants.song.filter(id => id !== 'demo-mine-assigned-knowledge-reference')
+storage.set('ai-worker-platform-prototype-v2', JSON.stringify(beforeVersionThree))
+setActivePinia(createPinia())
+const upgradedVersionThree = usePlatformStore()
+assert(upgradedVersionThree.resources.some(item => item.id === 'demo-expanded-archive-policy'))
+assert(useOrganizationAdminStore().directCapabilityIds('song').includes('demo-mine-assigned-knowledge-reference'))
+assert(upgradedVersionThree.visibleWorkbenches.some(item => item.id === previousWorkbenchId))
+assert(!upgradedVersionThree.workbenchNavigationItems.some(item => item.id === previousWorkbenchId))
+assert(!upgradedVersionThree.workbenches.some(item => item.id === 'demo-mine-workbench-document-archive'))
+
+const beforeModelRename = JSON.parse(storage.get('ai-worker-platform-prototype-v2')!) as typeof beforeDiscoveryUpgrade
+beforeModelRename.assetDiscoverySampleVersion = 3
+const defaultModel = beforeModelRename.resources.find(item => item.id === 'model-deepseek')!
+defaultModel.name = 'DeepSeek 工作模型'
+defaultModel.versionSnapshots = {
+  '1.0.0': { name: defaultModel.name, description: defaultModel.description, instructions: '', resourceIds: [] },
+  '1.1.0': { name: '自定义备用模型', description: '自定义说明', instructions: '', resourceIds: [] },
+}
+beforeModelRename.resources.find(item => item.id === 'demo-mine-personal-model-song')!.name = '我的试验模型'
+beforeModelRename.resources.find(item => item.id === 'demo-mine-shared-model')!.name = '服务材料归纳模型'
+beforeModelRename.resources.find(item => item.id === 'demo-model-table-analysis')!.name = '数据表格推理模型'
+beforeModelRename.resources = beforeModelRename.resources.filter(item => item.id !== 'demo-mine-assigned-model-kimi')
+beforeModelRename.organizationDirectGrants.song = beforeModelRename.organizationDirectGrants.song.filter(id => id !== 'demo-mine-assigned-model-kimi')
+beforeModelRename.assetAccessRequests.unshift({
+  id: 'legacy-model-request', asset: { id: 'demo-model-table-analysis', kind: 'resource', type: '模型', name: '数据表格推理模型' },
+  memberId: 'song', purpose: '用于材料审阅', submittedAt: '2026-11-30T09:30:00+08:00', status: 'pending',
+})
+storage.set('ai-worker-platform-prototype-v2', JSON.stringify(beforeModelRename))
+setActivePinia(createPinia())
+const renamedModels = usePlatformStore()
+const renamedDefaultModel = renamedModels.resources.find(item => item.id === defaultModel.id)
+assert.equal(renamedDefaultModel?.name, 'DeepSeek-V4.1-Flash-1017')
+assert.equal(renamedDefaultModel?.versionSnapshots?.['1.0.0'].name, 'DeepSeek-V4.1-Flash-1017')
+assert.equal(renamedDefaultModel?.versionSnapshots?.['1.1.0'].name, '自定义备用模型')
+assert(renamedModels.visibleResources.some(item => item.name === '我的试验模型'))
+assert(renamedModels.visibleResources.some(item => item.name === 'GLM-5.3-Flash'))
+assert(renamedModels.visibleResources.some(item => item.name === 'Kimi-K3.1-Pro'))
+assert(useOrganizationAdminStore().directCapabilityIds('song').includes('demo-mine-assigned-model-kimi'))
+assert(useAssetAccessStore().discoveryEntries.some(({ asset }) => asset.id === 'demo-model-table-analysis' && asset.name === 'Qwen3.6-35B-A3B'))
+assert.equal(useAssetAccessStore().latestRequest({ id: 'demo-model-table-analysis', kind: 'resource' })?.asset.name, 'Qwen3.6-35B-A3B')
+assert.deepEqual(renamedDefaultModel?.allowedUserIds, defaultModel.allowedUserIds)
+
+const beforeModelRepair = JSON.parse(storage.get('ai-worker-platform-prototype-v2')!) as typeof beforeDiscoveryUpgrade
+beforeModelRepair.assetDiscoverySampleVersion = 4
+beforeModelRepair.resources.find(item => item.id === 'model-deepseek')!.versionSnapshots!['1.0.0'].name = 'DeepSeek 工作模型'
+beforeModelRepair.resources.find(item => item.id === 'demo-mine-assigned-model')!.name = '项目材料摘要模型'
+beforeModelRepair.resources.find(item => item.id === 'demo-model-visual-document')!.name = 'DeepSeek-V4-Flash-Vision-Exp'
+beforeModelRepair.resources.find(item => item.id === 'demo-expanded-meeting-minutes')!.name = 'MiMo-V2.6-Flash-RL'
+const missingModelIds = ['demo-expanded-specification-review', 'demo-expanded-operations-assistant', 'demo-mine-assigned-model-kimi']
+beforeModelRepair.resources = beforeModelRepair.resources.filter(item => !missingModelIds.includes(item.id))
+beforeModelRepair.organizationDirectGrants.song = beforeModelRepair.organizationDirectGrants.song.filter(id => id !== 'demo-mine-assigned-model-kimi')
+const pendingModelRequest = beforeModelRepair.assetAccessRequests.find(item => item.id === 'legacy-model-request')!
+pendingModelRequest.asset.name = '数据表格推理模型'
+storage.set('ai-worker-platform-prototype-v2', JSON.stringify(beforeModelRepair))
+setActivePinia(createPinia())
+const repairedModels = usePlatformStore()
+assert.equal(repairedModels.assetDiscoverySampleVersion, 6)
+assert.equal(repairedModels.resources.find(item => item.id === 'model-deepseek')?.versionSnapshots?.['1.0.0'].name, 'DeepSeek-V4.1-Flash-1017')
+assert(repairedModels.visibleResources.some(item => item.name === 'Qwen3.8-27B'))
+assert(repairedModels.visibleResources.some(item => item.name === 'Kimi-K3.1-Pro'))
+assert(repairedModels.visibleResources.some(item => item.name === '我的试验模型'))
+for (const name of ['Qwen3.8-27B-FP8', 'MiniMax-M3.1-Flash', 'Kimi-K3', 'MiniMax-M3']) {
+  assert(useAssetAccessStore().discoveryEntries.some(({ asset }) => asset.name === name))
+}
+assert(!repairedModels.resources.some(item => item.id === 'demo-model-long-document'))
+assert.deepEqual(repairedModels.assetAccessRequests.find(item => item.id === pendingModelRequest.id), {
+  ...pendingModelRequest, asset: { ...pendingModelRequest.asset, name: 'Qwen3.6-35B-A3B' },
+})
+setActivePinia(createPinia())
+assert(missingModelIds.every(id => usePlatformStore().resources.filter(item => item.id === id).length === 1))
+
+const beforeResourceBackfill = JSON.parse(storage.get('ai-worker-platform-prototype-v2')!) as typeof beforeDiscoveryUpgrade
+beforeResourceBackfill.assetDiscoverySampleVersion = 5
+const expandedResourceIds = new Set(makeAssetDiscoverySamples(5).resources.map(item => item.id))
+const preservedKnowledge = beforeResourceBackfill.resources.find(item => item.id === 'demo-expanded-archive-policy')!
+preservedKnowledge.name = '本部门档案制度'
+preservedKnowledge.discoverable = false
+beforeResourceBackfill.resources = beforeResourceBackfill.resources.filter(item => item.id === preservedKnowledge.id || !expandedResourceIds.has(item.id))
+const missingKnowledgeGrant = 'demo-mine-assigned-knowledge-reference'
+beforeResourceBackfill.organizationDirectGrants.song = beforeResourceBackfill.organizationDirectGrants.song.filter(id => id !== missingKnowledgeGrant)
+storage.set('ai-worker-platform-prototype-v2', JSON.stringify(beforeResourceBackfill))
+setActivePinia(createPinia())
+const backfilledResources = usePlatformStore()
+assert([...expandedResourceIds].every(id => backfilledResources.resources.filter(item => item.id === id).length === 1))
+assert.equal(backfilledResources.resources.find(item => item.id === preservedKnowledge.id)?.name, preservedKnowledge.name)
+assert(!useAssetAccessStore().discoveryEntries.some(({ asset }) => asset.id === preservedKnowledge.id))
+assert(useOrganizationAdminStore().directCapabilityIds('song').includes(missingKnowledgeGrant))
+for (const type of ['技能', '工具', 'MCP', '知识'] as const) {
+  assert(backfilledResources.visibleResources.filter(item => item.type === type).length >= 10)
+  assert(useAssetAccessStore().discoveryEntries.filter(({ asset }) => asset.type === type).length >= 20)
+}
+console.log('Admin regression checks passed: dependency recovery, plugin lifecycle, credential isolation, role boundaries, workbench settings, versions, saved-data migration, unified usage, and asset approvals.')

@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  Activity, ArrowLeft, Bot, Boxes, Calculator, Check, ChevronDown, ChevronLeft, ChevronRight, Clock,
+  Activity, ArrowLeft, Bot, Boxes, Calculator, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock, CodeXml,
   FileSearch, FolderOpen, Gauge, History, LayoutDashboard, LayoutGrid, LibraryBig, ListChecks, Menu, Network,
   Package, PanelsTopLeft, PenTool, Plug, Plus, Settings2, ShieldCheck, Ship, UsersRound, X,
 } from 'lucide-vue-next'
@@ -10,7 +10,7 @@ import EmployeesSidebar from '@/components/EmployeesSidebar.vue'
 import EmployeeRecentContacts from '@/components/EmployeeRecentContacts.vue'
 import ConversationHistory from '@/components/ConversationHistory.vue'
 import { adminCatalogs } from '@/adminCatalogs'
-import { resourceLibraryLocation, resourceTypeFromQuery, resourceTypeItems } from '@/resourceNavigation'
+import { assetNavigationItems, resourceLibraryLocation, resourceTypeFromQuery } from '@/resourceNavigation'
 import { usePlatformStore } from '@/stores/platform'
 import { useOrganizationAdminStore } from '@/stores/organizationAdmin'
 import { workspaceName } from '@/workspaceDirectory'
@@ -35,7 +35,7 @@ const sidebarAction = computed(() => isCompact.value ? '展开导航栏' : '收�
 const portalTabs = [
   { id: 'work', name: '工作区', home: '/work/chat', icon: PanelsTopLeft },
   { id: 'employees', name: 'AI 员工', home: '/employees', icon: UsersRound },
-  { id: 'resources', name: '资源库', home: '/work/resources', icon: LibraryBig },
+  { id: 'resources', name: '资产库', home: '/work/resources', icon: LibraryBig },
 ] as const
 type PortalTab = (typeof portalTabs)[number]['id']
 const lastPortalPage = reactive<Record<PortalTab, string>>({
@@ -58,6 +58,7 @@ const adminTabs = [
     { name: adminCatalogs['admin-workbenches'].title, path: '/admin/workbenches', icon: LayoutGrid, route: 'admin-workbenches' },
     { name: adminCatalogs['admin-employees'].title, path: '/admin/employees', icon: Bot, route: 'admin-employees' },
     { name: adminCatalogs['admin-resources'].title, path: '/admin/resources', icon: Boxes, route: 'admin-resources' },
+    { name: '资产申请', path: '/admin/asset-requests', icon: ClipboardList, route: 'admin-asset-requests' },
   ] },
   { id: 'system', name: '平台管理', icon: Settings2, items: [
     { name: '插件接入', path: '/admin/plugins', icon: Package, route: 'admin-plugins' },
@@ -88,8 +89,13 @@ const headerTabs = computed(() => isAdmin.value
       to: tab.items.some(item => organization.canVisitAdmin(item.route) && lastAdminPage[tab.id].startsWith(item.path))
         ? lastAdminPage[tab.id] : tab.items.find(item => organization.canVisitAdmin(item.route))!.path,
     }))
-  : portalTabs.map(({ id, name, icon }) => ({ id, name, icon, to: lastPortalPage[id] })))
+  : portalTabs.filter(tab => tab.id !== 'employees')
+    .map(({ id, name, icon }) => ({ id, name, icon, to: lastPortalPage[id] })))
 const activeResourceType = computed(() => resourceTypeFromQuery(route.query))
+const assetDirectories = [
+  { name: '工作台', route: 'asset-workbenches', icon: LayoutGrid },
+  { name: '连接器', route: 'asset-connectors', icon: Plug },
+] as const
 const enterAdminLabel = '管理后台'
 const returnToPortalLabel = '返回工作门户'
 
@@ -102,6 +108,8 @@ const workItems = computed(() => [
 ])
 
 const workbenchIcons: Record<string, typeof LayoutGrid> = {
+  'clipboard-list': ClipboardList,
+  'code-xml': CodeXml,
   'pen-tool': PenTool,
   calculator: Calculator,
   'file-search': FileSearch,
@@ -212,15 +220,23 @@ function switchAccount(id: string) {
             <component :is="item.icon" :size="18" :stroke-width="1.8" aria-hidden="true" /><span>{{ item.name }}</span>
           </RouterLink>
         </nav>
-        <nav v-else-if="portalTab === 'resources'" class="sidebar-nav" aria-label="资源类型">
+        <nav v-else-if="portalTab === 'resources'" class="sidebar-nav" aria-label="资产库">
           <RouterLink
-            v-for="item in resourceTypeItems" :key="item.label"
-            :to="resourceLibraryLocation(route.query, item.type)"
-            class="side-link" :class="{ active: route.path === '/work/resources' && activeResourceType === item.type }"
-            :aria-current-value="activeResourceType === item.type ? 'page' : 'false'"
-            :aria-label="item.label" :title="isCompact ? item.label : undefined" @click="mobileMenu = false"
+            v-for="item in assetNavigationItems" :key="item.label"
+            :to="resourceLibraryLocation(route.path === '/work/resources' ? route.query : {}, item.type)"
+            custom v-slot="{ href, navigate }"
           >
-            <component :is="item.icon" :size="18" :stroke-width="1.8" aria-hidden="true" /><span>{{ item.label }}</span>
+            <a :href="href" class="side-link" :class="{ active: route.path === '/work/resources' && activeResourceType === item.type }"
+              :aria-current="route.path === '/work/resources' && activeResourceType === item.type ? 'page' : undefined"
+              :aria-label="item.label" :title="isCompact ? item.label : undefined" @click="mobileMenu = false; navigate($event)">
+              <component :is="item.icon" :size="18" :stroke-width="1.8" aria-hidden="true" /><span>{{ item.label }}</span>
+            </a>
+          </RouterLink>
+          <hr class="asset-nav-divider" />
+          <RouterLink v-for="item in assetDirectories" :key="item.route" :to="{ name: item.route }"
+            class="side-link" exact-active-class="active" :aria-label="item.name" :title="isCompact ? item.name : undefined"
+            @click="mobileMenu = false">
+            <component :is="item.icon" :size="18" :stroke-width="1.8" aria-hidden="true" /><span>{{ item.name }}</span>
           </RouterLink>
         </nav>
         <template v-else-if="portalTab === 'employees'">
@@ -240,11 +256,11 @@ function switchAccount(id: string) {
                 </a>
               </RouterLink>
             </div>
-            <div v-if="!isCompact || store.visibleWorkbenches.length" class="workbench-section">
+            <div v-if="!isCompact || store.workbenchNavigationItems.length" class="workbench-section">
               <div class="sidebar-label">工作台</div>
-              <nav v-if="store.visibleWorkbenches.length" class="history-nav" aria-label="工作台">
+              <nav v-if="store.workbenchNavigationItems.length" class="history-nav" aria-label="工作台">
                 <RouterLink
-                  v-for="workbench in store.visibleWorkbenches"
+                  v-for="workbench in store.workbenchNavigationItems"
                   :key="workbench.id"
                   :to="{ name: 'workbench', params: { id: workbench.id } }"
                   class="history-link"

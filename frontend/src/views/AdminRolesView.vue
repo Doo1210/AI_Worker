@@ -41,7 +41,7 @@ const editorDirty = computed(() => editorOpen.value && JSON.stringify(draft) !==
 const { beforeClose, confirmDiscard } = useUnsavedChanges(editorDirty)
 async function cancelEditor() { if (await confirmDiscard()) editorOpen.value = false }
 const permissionSearch = ref('')
-const groups = computed(() => ['工作台', '组织助理', 'AI 员工', '模型', '技能', 'MCP', '知识', '工具']
+const groups = computed(() => ['工作台', '组织助理', 'AI 员工', '模型', '技能', 'MCP', '知识', '工具', '可调用服务']
   .map(type => ({ type, items: organization.capabilities.filter(item => item.type === type && item.name.includes(permissionSearch.value.trim())) }))
   .filter(group => group.items.length))
 const managementActions = computed(() => selected.value?.systemRole === 'admin'

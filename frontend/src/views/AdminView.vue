@@ -7,6 +7,7 @@ import { ArrowLeft, Plus, Search } from '@element-plus/icons-vue'
 import { Activity, Bot, ChevronRight } from 'lucide-vue-next'
 import EmployeeAutomationPanel from '@/components/EmployeeAutomationPanel.vue'
 import { useEmployeePendingTasks } from '@/employeePendingTasks'
+import { resourceTypes } from '@/resourceNavigation'
 import { makeId, usePlatformStore, type Employee, type Resource } from '@/stores/platform'
 import { useOrganizationAdminStore } from '@/stores/organizationAdmin'
 
@@ -108,7 +109,6 @@ const trialInput = ref('')
 const trialExpected = ref('')
 const trialResult = ref<{ expected: string; output: string; evidence: string }>()
 const feedback = ref('')
-const types: Resource['type'][] = ['技能', '知识', '工具', '模型', 'MCP']
 const pendingCounts = computed(() => {
   const counts = new Map<string, number>()
   for (const task of pendingTasks.value) counts.set(task.employeeId, (counts.get(task.employeeId) ?? 0) + 1)
@@ -148,7 +148,7 @@ const responsibleEmployees = computed(() => {
   })
 })
 const resourceList = computed(() => organization.capabilities.filter(item => {
-  const matchesType = types.some(type => type === item.type)
+  const matchesType = resourceTypes.some(type => type === item.type)
   const search = query.value.trim().toLowerCase()
   return matchesType && (organization.canConfigureCapability(item.id) || organization.canPublishCapability(item.id))
     && [item.name, item.description].some(value => value.toLowerCase().includes(search))
@@ -287,7 +287,7 @@ function publish() {
       :title="employeeCreation ? '新建 AI 员工' : entry?.name ?? title">
       <template #back>
         <RouterLink class="development-back" :to="employeeMode ? employeeBack : selectedId ? { name: 'resource-management', params: { id: '' } } : '/work/resources'">
-          <el-icon><ArrowLeft /></el-icon>{{ employeeMode ? fromAdmin ? '管理后台 · AI 员工' : '我的员工分身' : selectedId ? title : '资源库' }}
+          <el-icon><ArrowLeft /></el-icon>{{ employeeMode ? fromAdmin ? '管理后台 · AI 员工' : '我的员工分身' : selectedId ? title : '资产库' }}
         </RouterLink>
       </template>
       <template v-if="employee || (!employeeMode && !selectedId && admin)" #actions>
@@ -505,7 +505,7 @@ function publish() {
         <el-form-item label="名称" required><el-input v-model="draft.name" /></el-form-item>
         <el-form-item v-if="employeeMode" label="岗位职责" required><el-input v-model="draft.role" /></el-form-item>
         <template v-else>
-          <el-form-item label="资源类型"><el-select v-model="draft.type"><el-option v-for="type in types" :key="type" :value="type" :label="type" /></el-select></el-form-item>
+          <el-form-item label="资源类型"><el-select v-model="draft.type"><el-option v-for="type in resourceTypes" :key="type" :value="type" :label="type" /></el-select></el-form-item>
           <el-form-item label="用途说明"><el-input v-model="draft.description" type="textarea" /></el-form-item>
         </template>
         <el-button v-if="employeeMode" @click="updateCreateOpen(false)">取消</el-button>

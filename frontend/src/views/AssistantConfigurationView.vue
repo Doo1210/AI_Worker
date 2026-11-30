@@ -15,7 +15,7 @@ type BindingPicker = { kind: 'resource'; type: Resource['type']; replacing?: str
 const platform = usePlatformStore()
 const route = useRoute()
 const router = useRouter()
-const resourceOrder: Resource['type'][] = ['模型', '技能', '知识', '工具', 'MCP']
+const resourceOrder: Resource['type'][] = ['模型', '技能', '知识', '工具', 'MCP', '可调用服务']
 const sectionGroups: { label: string; items: { id: Section; label: string }[] }[] = [
   { label: '助理设定', items: [{ id: 'information', label: '基本信息' }, { id: 'instructions', label: '工作指令' }] },
   { label: '模型与资源', items: resourceOrder.map(type => ({ id: type, label: type })) },

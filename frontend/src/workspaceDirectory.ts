@@ -23,7 +23,25 @@ export const workspaceName = '工作空间'
 export const fileCenterName = '文件中心'
 export const personalFilesName = '我的文件'
 export const sharedSpacesName = '共享空间'
+export const workspacePath = '/work/workspace'
 const defaultDirectoryLabel = '默认工作目录'
+
+export function workspaceDirectoryKey(directory: WorkspaceDirectory) {
+  return JSON.stringify([directory.spaceId ?? null, directory.folderId ?? null])
+}
+
+export function workspaceDirectoryLocation({ spaceId, folderId }: WorkspaceDirectory) {
+  return { path: workspacePath, query: { scope: spaceId === undefined ? undefined : 'shared', space: spaceId, folder: folderId } }
+}
+
+export function workspaceDirectoryQuery({ spaceId, folderId }: WorkspaceDirectory) {
+  return { scope: spaceId === undefined ? 'personal' : 'shared', space: spaceId, folder: folderId }
+}
+
+export function validWorkspaceEntryName(name: string) {
+  return !!name && !/[<>:"/\\|?*\x00-\x1f\x7f]/.test(name) && !name.endsWith('.')
+    && !/^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(name)
+}
 
 export function workspaceFolderPath(folders: ReadonlyMap<string, DirectoryFolder>, folderId?: string) {
   const path: string[] = []

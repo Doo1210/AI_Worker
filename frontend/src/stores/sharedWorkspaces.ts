@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
-import { workspaceFolderTree } from '@/workspaceDirectory'
+import { validWorkspaceEntryName as validEntryName, workspaceFolderTree } from '@/workspaceDirectory'
+import { isWorkspaceTextFile, planWorkspaceTextFiles, workspaceFileSizeLimit, workspaceTotalSizeLimit, type WorkspaceTextWrite } from '@/workspaceTextFiles'
 import { makeId, nowIso, usePlatformStore, type WorkspaceFile, type WorkspaceFolder } from './platform'
 
 export const etWorkspaceId = 'ET-052'
@@ -35,8 +36,8 @@ type WorkspaceExample = Pick<SharedWorkspace, 'id' | 'name' | 'creatorId' | 'mem
 }
 
 const storageKey = 'ai-worker-shared-workspaces-v1'
-const fileSizeLimit = 1024 * 1024
-const sharedSizeLimit = 2 * fileSizeLimit
+const fileSizeLimit = workspaceFileSizeLimit
+const sharedSizeLimit = workspaceTotalSizeLimit
 const fileTypes = new Set<WorkspaceFile['type']>(['document', 'sheet', 'pdf', 'text', 'image'])
 const etSystemFolderIds = new Set(['files', 'checklists', 'deliveries'])
 const normalizedName = (value: string) => value.normalize('NFC').toLowerCase()
@@ -48,11 +49,6 @@ const allowedRoles: Record<'owner' | 'edit' | 'member', WorkspaceRole[]> = {
 
 export function isEtWorkspaceSystemFolder(spaceId: string, folderId: string) {
   return spaceId === etWorkspaceId && etSystemFolderIds.has(folderId)
-}
-
-function validEntryName(name: string) {
-  return !!name && !/[<>:"/\\|?*\x00-\x1f\x7f]/.test(name) && !name.endsWith('.')
-    && !/^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(name)
 }
 
 function sampleWorkspace(): SharedWorkspace {
@@ -338,6 +334,34 @@ export const useSharedWorkspacesStore = defineStore('shared-workspaces', () => {
     return writeFile(spaceId, file, { id, rootFolderId })
   }
 
+  function writeWorkspaceTextFile(spaceId: string, rootId: string | undefined, change: WorkspaceTextWrite) {
+    let fileId: string | undefined
+    const saved = changeWorkspace(spaceId, 'edit', workspace => {
+      const updatedAt = nowIso()
+      if ('path' in change) {
+        const additions = planWorkspaceTextFiles(workspace.folders, workspace.files, rootId,
+          [[change.path, '']], () => makeId('shared-folder'))
+        const file = additions?.files[0]
+        if (!additions || !file) return
+        fileId = makeId('shared-file')
+        return {
+          folders: [...workspace.folders, ...additions.folders.map(folder => ({ ...folder, updatedAt }))],
+          files: [...workspace.files, { ...file, id: fileId, updatedAt, uploadedById: platform.currentUser.id }],
+        }
+      }
+      if (rootId !== undefined && !workspace.folders.some(folder => folder.id === rootId)) return
+      const file = workspace.files.find(item => item.id === change.fileId)
+      if (!file || !isWorkspaceTextFile(file) || file.content !== change.before
+        || (rootId !== undefined && !workspaceFolderTree(workspace.folders, rootId).has(file.folderId ?? ''))) return
+      const size = new Blob([change.content]).size
+      if (size > fileSizeLimit || state.value.reduce((sum, entry) => sum + entry.files.reduce((total, item) =>
+        total + (entry.id === spaceId && item.id === file.id ? 0 : item.size), 0), size) > sharedSizeLimit) return
+      fileId = file.id
+      return { files: workspace.files.map(item => item.id === file.id ? { ...item, content: change.content, size, updatedAt } : item) }
+    })
+    return saved ? fileId : undefined
+  }
+
   function changeEntry(
     spaceId: string, kind: EntryKind, id: string,
     update: (workspace: SharedWorkspace, current: EntryLocation) => EntryLocation | undefined,
@@ -396,7 +420,7 @@ export const useSharedWorkspacesStore = defineStore('shared-workspaces', () => {
 
   return {
     workspaces, canAccess, canEdit, canManage, createWorkspace, renameWorkspace, deleteWorkspace, leaveWorkspace,
-    setMember, removeMember, createFolder, addFile, saveArtifact,
+    setMember, removeMember, createFolder, addFile, saveArtifact, writeWorkspaceTextFile,
     renameEntry, moveEntry, deleteEntry,
   }
 })

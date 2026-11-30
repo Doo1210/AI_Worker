@@ -5,9 +5,30 @@ import { PROJECT_WORKBENCH_ID } from './projectWorkbench'
 
 export const COST_WORKBENCH_ID = 'workbench-cost'
 export const TRADE_WORKBENCH_ID = 'workbench-trade'
+export const AO_WORKBENCH_ID = 'workbench-ao'
+export const EID_WORKBENCH_ID = 'workbench-eid'
+export const CODING_WORKBENCH_ID = 'workbench-coding'
 
 export function makeScenarioWorkbenches(): Workbench[] {
   return [
+    {
+      id: CODING_WORKBENCH_ID, name: 'AI Coding 工作台',
+      description: '浏览和编辑项目文件，结合代码上下文提问，审阅并应用助理改动。',
+      status: 'active', allowedUserIds: ['lin', 'zhou'], icon: 'code-xml', color: '#365a96',
+      records: [],
+    },
+    {
+      id: EID_WORKBENCH_ID, name: '辅助设计工作台',
+      description: '按甲板和舱室查看船舶电气布置，编辑元件、绑定配电并校核设计。',
+      status: 'active', allowedUserIds: ['lin', 'zhou'], icon: 'ship', color: '#247a83',
+      records: [],
+    },
+    {
+      id: AO_WORKBENCH_ID, name: 'AO 工艺文件编制智能助手',
+      description: '围绕同一份 AO 完成工序策划、内容编写与工艺指令审核。',
+      status: 'active', allowedUserIds: ['lin', 'zhou'], icon: 'clipboard-list', color: '#365a96',
+      records: [],
+    },
     {
       id: PROJECT_WORKBENCH_ID, name: '项目管理工作台',
       description: '围绕交付目标安排任务和里程碑，识别阻塞并整理复盘材料。',

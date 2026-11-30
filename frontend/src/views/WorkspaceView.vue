@@ -3,7 +3,7 @@ import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from
 import { useRoute, useRouter } from 'vue-router'
 import { Download, Search, Upload } from '@element-plus/icons-vue'
 import {
-  ClipboardCheck, Download as DownloadIcon, Eye, FileBox, FileImage, FileSpreadsheet, FileText,
+  ClipboardCheck, CodeXml, Download as DownloadIcon, Eye, FileBox, FileImage, FileSpreadsheet, FileText,
   Folder, FolderInput, FolderOpen, FolderPlus, Pencil, Trash2, UsersRound, X,
 } from 'lucide-vue-next'
 import { ElMessage } from 'element-plus'
@@ -15,7 +15,9 @@ import { useEtDrawingReviewStore } from '@/stores/etDrawingReview'
 import { makeId, nowIso, usePlatformStore, type WorkspaceFile, type WorkspaceFolder } from '@/stores/platform'
 import { etWorkspaceId, isEtWorkspaceSystemFolder, useSharedWorkspacesStore, type SharedWorkspace, type SharedWorkspaceFile } from '@/stores/sharedWorkspaces'
 import { scenarioStatusLabels, useScenarioTaskStore } from '@/stores/scenarioTasks'
-import { fileCenterName, personalFilesName, sharedSpacesName } from '@/workspaceDirectory'
+import { CODING_WORKBENCH_ID } from '@/stores/workbenchScenarios'
+import { fileCenterName, personalFilesName, sharedSpacesName, workspaceDirectoryQuery, workspacePath } from '@/workspaceDirectory'
+import { isWorkspaceTextFileName, workspaceTextFileAccept } from '@/workspaceTextFiles'
 
 const EtSharedDrawingPreview = defineAsyncComponent(() => import('@/components/EtSharedDrawingPreview.vue'))
 
@@ -26,7 +28,6 @@ const shared = useSharedWorkspacesStore()
 const workspaceUserId = platform.currentUser.id
 const route = useRoute()
 const router = useRouter()
-const workspacePath = '/work/workspace'
 const sharedGroups = [
   { id: 'all', name: '全部空间' },
   { id: 'created', name: '我创建的空间' },
@@ -158,6 +159,14 @@ const foldersById = computed(() => new Map((sharedScope.value ? currentSpace.val
   .map(folder => [folder.id, folder])))
 const currentFolder = computed(() => typeof folderQuery.value === 'string' ? foldersById.value.get(folderQuery.value) : undefined)
 const currentFolderId = computed(() => currentFolder.value?.id)
+const codingLocation = computed(() => {
+  if (isSharedList.value || unavailableSpace.value || (folderQuery.value !== undefined && !currentFolderId.value)
+    || !platform.visibleWorkbenches.some(workbench => workbench.id === CODING_WORKBENCH_ID)) return
+  return {
+    name: 'workbench', params: { id: CODING_WORKBENCH_ID },
+    query: workspaceDirectoryQuery({ spaceId: currentSpace.value?.id, folderId: currentFolderId.value }),
+  }
+})
 function folderPath(folderId?: string) {
   const parents: FolderEntry[] = []
   const visited = new Set<string>()
@@ -178,7 +187,7 @@ const moveDirectories = computed(() => {
   }).sort((left, right) => left.label.localeCompare(right.label, 'zh-CN'))
 })
 const typeLabels: Record<WorkspaceFile['type'], string> = { document: '文档', sheet: '表格', pdf: 'PDF', text: '文本', image: '图片' }
-const sourceLabels: Record<WorkspaceFile['source'], string> = { assistant: '助理产物', upload: '个人上传', sample: '示例资料' }
+const sourceLabels: Record<WorkspaceFile['source'], string> = { assistant: '助理产物', upload: '个人上传', sample: '示例资料', coding: 'Coding 工作台' }
 const fileIcons = {
   document: FileText, sheet: FileSpreadsheet, pdf: FileText, text: FileText, image: FileImage,
   folder: Folder, drawing: FileBox, task: ClipboardCheck,
@@ -516,7 +525,7 @@ function getType(file: File): WorkspaceFile['type'] {
   if (file.type.startsWith('image/')) return 'image'
   if (/\.pdf$/i.test(file.name)) return 'pdf'
   if (/\.(csv|tsv|xlsx?|ods)$/i.test(file.name)) return 'sheet'
-  if (/\.(md|txt|json)$/i.test(file.name) || file.type.startsWith('text/')) return 'text'
+  if (isWorkspaceTextFileName(file.name) || file.type.startsWith('text/')) return 'text'
   return 'document'
 }
 
@@ -571,6 +580,10 @@ async function upload(event: Event) {
             continue
           }
         } else {
+          if (platform.workspaceDirectoryHasName(file.name, folderId) || (folderId && !platform.myFolders.some(folder => folder.id === folderId))) {
+            ElMessage.warning('无法上传 ' + file.name + '，请检查重名或当前目录')
+            continue
+          }
           platform.files.push({ ...data, id: makeId('file'), userId, updatedAt: nowIso(), source: 'upload' })
         }
         added += 1
@@ -667,12 +680,15 @@ function displaySize(bytes: number) {
           <component :is="compactSearchOpen ? X : Search" :size="16" aria-hidden="true" />
         </button>
         <div class="page-toolbar-controls workspace-actions">
+          <RouterLink v-if="codingLocation" :to="codingLocation" class="el-button workspace-coding-link" aria-label="在 Coding 打开" title="在 Coding 打开">
+            <CodeXml :size="16" aria-hidden="true" /><span>在 Coding 打开</span>
+          </RouterLink>
           <el-button v-if="isSharedList" type="primary" :icon="FolderPlus" @click="newSpace">{{ spaceActionTitles.create }}</el-button>
           <template v-else-if="canEditDirectory">
             <el-button :icon="FolderPlus" @click="newFolder">新建文件夹</el-button>
             <el-button :icon="Upload" :loading="uploading" @click="fileInput?.click()">上传文件</el-button>
             <input ref="fileInput" type="file" multiple hidden
-              accept="image/*,.md,.txt,.json,.csv,.tsv,.xlsx,.xls,.ods,.pdf,.doc,.docx,.ppt,.pptx,.dxf" @change="upload" />
+              :accept="`image/*,.xlsx,.xls,.ods,.pdf,.doc,.docx,.ppt,.pptx,.dxf,${workspaceTextFileAccept}`" @change="upload" />
           </template>
           <span v-else-if="currentSpace && !unavailableSpace" class="workspace-permission">查看权限</span>
         </div>
@@ -878,6 +894,8 @@ button.crumb:focus-visible, a.crumb:focus-visible { outline-offset: -2px; }
 .compact-search-toggle { display: none; }
 .workspace-actions { flex: none; flex-wrap: nowrap; }
 .workspace-actions:empty { display: none; }
+.workspace-actions .workspace-coding-link { gap: 6px; margin: 0; text-decoration: none; }
+.workspace-coding-link + .el-button { margin-left: 0; }
 .workspace-permission { padding-inline: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .workspace-directory { padding: var(--page-body-start) var(--page-control-inline) 0; }
 .file-table {
@@ -974,6 +992,7 @@ button.crumb:focus-visible, a.crumb:focus-visible { outline-offset: -2px; }
   .workspace-actions > .el-button { padding-inline: 8px; font-size: 13px; }
   .workspace-actions :deep(.el-button > .el-icon:not(.is-loading)) { display: none; }
   .workspace-actions :deep(.el-button:not(.is-loading) > .el-icon + span) { margin-inline-start: 0; }
+  .workspace-actions .workspace-coding-link span { display: none; }
 }
 @container (max-width: 380px) {
   .folder-address { font-size: 12px; }

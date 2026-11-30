@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { defineStore } from 'pinia'
 import type { OrganizationRole } from './organizationRoles'
 import { makeId, nowIso, usePlatformStore, type Assistant, type Employee, type Resource, type User, type Workbench } from './platform'
+import { isAssetDiscoverable } from '@/assetAccess'
 import {
   activeCapabilityVersion, activeConfiguration, capabilityConnectionId, capabilityVersions, captureCapabilityVersion,
   organizationRoleLabels, type AdminPlugin, type AdminChange, type AdminConnection, type OrganizationDepartment,
@@ -91,7 +92,7 @@ function connectionType(target: Target): AdminConnection['type'] | undefined {
   const type = targetType(target)
   if (type === '模型' || type === 'MCP') return type
   if (type === '工作台') return '业务系统'
-  if (type === '工具') return '业务 API'
+  if (type === '工具' || type === '可调用服务') return '业务 API'
 }
 
 function maintainerOf(target: Target) {
@@ -491,6 +492,18 @@ export const useOrganizationAdminStore = defineStore('organization-admin', () =>
     return true
   }
 
+  function setCapabilityDiscoverable(id: string, discoverable: boolean) {
+    const target = findTarget(id)
+    if (!isAdmin.value || !target || (target.kind !== 'resource'
+      && (target.kind !== 'workbench' || !platform.workbenchCatalogItems.some(item => item.id === id)))) return false
+    const previous = isAssetDiscoverable(target.item)
+    target.item.discoverable = discoverable
+    if (previous !== discoverable) {
+      record('调整开放申请', { id, name: target.item.name, type: 'capability' }, previous ? '已开放' : '未开放', discoverable ? '已开放' : '未开放')
+    }
+    return true
+  }
+
   function setCapabilityPair(id: string, pairedId: string) {
     const target = findTarget(id)
     if (!isAdmin.value || (target?.kind !== 'workbench' && target?.kind !== 'assistant')) return false
@@ -866,6 +879,7 @@ export const useOrganizationAdminStore = defineStore('organization-admin', () =>
   const adminHome = computed(() => canViewRuns.value ? '/admin/overview' : canManagePlatform.value ? '/admin/plugins' : '/admin/members')
   function canVisitAdmin(name: string) {
     if (isAdmin.value) return true
+    if (name === 'admin-asset-requests') return managedDepartmentIds.value.size > 0
     if (['admin-overview', 'admin-activity', 'admin-usage', 'admin-scenario-runs'].includes(name)) return canViewRuns.value
     if (['admin-connections', 'admin-plugins'].includes(name)) return canManagePlatform.value
     if (name === 'admin-changes') return canViewRuns.value || canManagePlatform.value
@@ -960,7 +974,7 @@ export const useOrganizationAdminStore = defineStore('organization-admin', () =>
     capabilities, connections, changes, myEmployeeMaintenance,
     canConfigureCapability, canPublishCapability, employeeResponsibles, prepareCapabilityEdit, setCapabilityPublishers, publishCapability,
     setEmployeeConfigurators,
-    setCapabilityMembers, setCapabilityPersonnel, setCapabilityPair, setMembersCapabilities, setCapabilityEnabled, setCapabilityVersion, setCapabilityMaintainer,
+    setCapabilityMembers, setCapabilityDiscoverable, setCapabilityPersonnel, setCapabilityPair, setMembersCapabilities, setCapabilityEnabled, setCapabilityVersion, setCapabilityMaintainer,
     setCapabilityConnection, saveConnection, testConnection, setConnectionEnabled, createMember, updateMember,
     departments, visibleDepartments, visibleMembers, isAdmin, canOpenAdmin, canManageMember, canAssignCapability,
     saveDepartment, updateMemberRole, transferMember,

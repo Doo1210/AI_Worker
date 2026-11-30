@@ -1,29 +1,24 @@
 <script setup lang="ts">
 import PageHeader from '@/components/PageHeader.vue'
+import AssetLibraryTabs from '@/components/AssetLibraryTabs.vue'
+import AssetDiscovery from '@/components/AssetDiscovery.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowRight, Collection, Plus, Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { resourceLibraryLocation, resourceScopeFromQuery, resourceTypeFromQuery, resourceTypeItems, resourceTypes, type ResourceScopeFilter } from '@/resourceNavigation'
+import { assetNavigationItems, isAssetDiscovery, resourceLibraryLocation, resourceTypeFromQuery, resourceTypeItems, resourceTypes } from '@/resourceNavigation'
 import { resourceUnavailableReason } from '@/resourceAvailability'
 import { usePlatformStore, type Resource } from '@/stores/platform'
-import { useOrganizationAdminStore } from '@/stores/organizationAdmin'
 
 const route = useRoute()
 const router = useRouter()
 const platform = usePlatformStore()
-const organization = useOrganizationAdminStore()
-const canDevelop = computed(() => platform.currentUser.role === 'admin' || organization.capabilities.some(item =>
-  resourceTypes.some(type => type === item.type) && (organization.canConfigureCapability(item.id) || organization.canPublishCapability(item.id))))
-const scopes: { value: ResourceScopeFilter; label: string }[] = [
-  { value: 'all', label: '全部资源' },
-  { value: 'own', label: '我的资源' },
-  { value: 'shared', label: '共享资源' },
-]
 const statuses: Resource['status'][] = ['可用', '未连接', '停用']
 const icons = new Map(resourceTypeItems.map(({ type, icon }) => [type, icon]))
 const typeFilter = computed(() => resourceTypeFromQuery(route.query))
-const scopeFilter = computed(() => resourceScopeFromQuery(route.query))
+const addLabel = computed(() => formatTypeLabel('添加', typeFilter.value))
+const searchLabel = computed(() => formatTypeLabel('搜索', typeFilter.value))
+const discover = computed(() => isAssetDiscovery(route.query))
 const search = computed({
   get: () => typeof route.query.q === 'string' ? route.query.q : '',
   set: (value: string) => {
@@ -40,6 +35,10 @@ const resourceStatus = ref<Resource['status']>('可用')
 const recipientIds = ref<string[]>([])
 const recipients = computed(() => platform.users.filter(user => user.id !== platform.currentUser.id && user.status !== 'disabled'))
 const selectedResource = computed(() => platform.visibleResources.find(resource => resource.id === resourceId.value))
+const editableTypes = computed(() => selectedResource.value?.type === '可调用服务'
+  ? resourceTypes : assetNavigationItems.map(item => item.type))
+const inputNameLabel = computed(() => formatTypeLabel('', resourceType.value, '名称'))
+const saveLabel = computed(() => formatTypeLabel('保存', resourceType.value))
 const ownerLabel = computed(() => {
   const resource = selectedResource.value
   if (!resource) return ''
@@ -51,6 +50,7 @@ const accessLabel = computed(() => {
   const resource = selectedResource.value
   if (!resource) return ''
   if (canEdit(resource)) return '归我所有，可编辑'
+  if (resource.scope === 'organization') return '已获组织使用授权'
   return '已获共享使用权'
 })
 const reason = computed(() => resourceUnavailableReason(selectedResource.value))
@@ -79,30 +79,22 @@ const dependencies = computed(() => {
   ]
 })
 
-const scopedResources = computed(() => platform.visibleResources.filter(resource =>
-  (!typeFilter.value || resource.type === typeFilter.value) &&
-  (scopeFilter.value === 'all' || (scopeFilter.value === 'own' ? isOwnResource(resource) : !isOwnResource(resource))),
-))
 const visible = computed(() => {
   const term = search.value.trim().toLowerCase()
-  return scopedResources.value.filter(resource =>
-    !term || (resource.name + ' ' + resource.description).toLowerCase().includes(term),
+  return platform.visibleResources.filter(resource => resource.type === typeFilter.value
+    && (!term || (resource.name + ' ' + resource.description).toLowerCase().includes(term)),
   )
 })
-const title = computed(() => detailMode.value ? '资源详情' : resourceId.value ? '编辑个人资源' : '添加个人资源')
-const emptyMessage = computed(() => {
-  if (search.value.trim()) return '没有符合搜索条件的资源'
-  if (scopeFilter.value === 'own') return '你还没有添加此类资源'
-  if (scopeFilter.value === 'shared') return '暂无共享的此类资源'
-  return '暂无可查看的此类资源'
-})
+const title = computed(() => detailMode.value ? formatTypeLabel('', resourceType.value, '详情')
+  : formatTypeLabel(resourceId.value ? '编辑' : '添加', resourceType.value))
+const emptyMessage = computed(() => formatTypeLabel(search.value.trim() ? '没有符合搜索条件的' : '暂无可用', typeFilter.value))
 
-watch(() => platform.currentUser.id, () => {
+watch([typeFilter, discover, () => platform.currentUser.id], () => {
   dialogOpen.value = false
 })
 
-function selectScope(scope: ResourceScopeFilter) {
-  void router.push(resourceLibraryLocation({ ...route.query, scope }, typeFilter.value))
+function formatTypeLabel(prefix: string, type: Resource['type'], suffix = '') {
+  return type === 'MCP' ? [prefix, type, suffix].filter(Boolean).join(' ') : `${prefix}${type}${suffix}`
 }
 
 function isOwnResource(resource: Resource) {
@@ -114,9 +106,9 @@ function canEdit(resource: Resource) {
 }
 
 function source(resource: Resource) {
-  if (resource.scope === 'personal') return '个人资源'
+  if (resource.scope === 'personal') return '个人创建'
   if (resource.scope === 'organization') return '组织分配'
-  if (isOwnResource(resource)) return '个人资源 · 已共享'
+  if (isOwnResource(resource)) return '个人创建 · 已共享'
   const owner = platform.users.find((user) => user.id === resource.ownerId)
   return owner ? owner.name + '共享' : '成员共享'
 }
@@ -126,7 +118,7 @@ function open(resource?: Resource) {
   resourceId.value = resource?.id ?? ''
   name.value = resource?.name ?? ''
   description.value = resource?.description ?? ''
-  resourceType.value = resource?.type ?? typeFilter.value ?? '知识'
+  resourceType.value = resource?.type ?? typeFilter.value
   resourceStatus.value = resource?.status ?? '可用'
   recipientIds.value = resource?.allowedUserIds.filter(id => recipients.value.some(user => user.id === id)) ?? []
   dialogOpen.value = true
@@ -142,39 +134,35 @@ function save() {
     allowedUserIds: recipientIds.value,
   }, resourceId.value || undefined)
   if (!resource) {
-    ElMessage.error('无法保存资源，请检查编辑权限和共享成员')
+    ElMessage.error(`${formatTypeLabel('无法保存', resourceType.value)}，请检查编辑权限和共享成员`)
     return
   }
-  if (!resourceId.value) {
+  if (!resourceId.value || resource.type !== typeFilter.value) {
     void router.replace(resourceLibraryLocation({
       ...route.query,
-      scope: scopeFilter.value === 'shared' ? 'own' : scopeFilter.value,
       q: null,
     }, resourceType.value))
   }
   dialogOpen.value = false
-  ElMessage.success(resourceId.value ? '资源已更新' : '已添加个人资源')
+  ElMessage.success(resourceId.value ? formatTypeLabel('', resource.type, '已更新') : formatTypeLabel('已添加', resource.type))
 }
 
 </script>
 
 <template>
-  <section class="page-surface page-with-control-inset resources-page" :aria-label="typeFilter ?? '资源库'">
-    <PageHeader :title="typeFilter ?? '资源库'">
-      <template #actions>
-        <RouterLink v-if="canDevelop" class="el-button" :to="{ name: 'resource-management' }">组织资源维护</RouterLink>
-        <el-button type="primary" :icon="Plus" @click="open()">添加资源</el-button>
+  <section class="page-surface page-with-control-inset resources-page" :aria-label="typeFilter">
+    <PageHeader :title="typeFilter">
+      <template v-if="!discover" #actions>
+        <el-button type="primary" :icon="Plus" @click="open()">{{ addLabel }}</el-button>
       </template>
+      <AssetLibraryTabs />
       <div class="page-toolbar page-tab-toolbar resource-toolbar">
-        <el-select :model-value="scopeFilter" class="filter-field filter-select" aria-label="资源范围"
-          popper-class="filter-options" @update:model-value="selectScope">
-          <el-option v-for="item in scopes" :key="item.value" :value="item.value" :label="item.label" />
-        </el-select>
-        <el-input v-model="search" :prefix-icon="Search" class="filter-field resource-search" placeholder="搜索资源" aria-label="搜索资源" clearable />
+        <el-input v-model="search" :prefix-icon="Search" class="filter-field resource-search" :placeholder="searchLabel" :aria-label="searchLabel" clearable />
       </div>
     </PageHeader>
 
-    <div v-if="visible.length" class="page-body resource-grid">
+    <AssetDiscovery v-if="discover" :type="typeFilter" :search="search" @clear-search="search = ''" />
+    <div v-else-if="visible.length" class="page-body asset-grid">
       <article v-for="resource in visible" :key="resource.id" class="panel resource-card">
         <div class="card-top">
           <span class="resource-icon" :data-type="resource.type" aria-hidden="true"><component :is="icons.get(resource.type)" :size="19" /></span>
@@ -183,10 +171,10 @@ function save() {
           </el-tag>
         </div>
         <h2>{{ resource.name }}</h2>
-        <p>{{ resource.description || '暂无资源说明' }}</p>
+        <p>{{ resource.description || '暂无用途说明' }}</p>
         <div class="card-footer">
-          <span>{{ resource.type }} · {{ source(resource) }}</span>
-          <el-button text :icon="ArrowRight" :aria-label="'查看资源 ' + resource.name" @click="open(resource)">
+          <span>{{ source(resource) }}</span>
+          <el-button text :icon="ArrowRight" :aria-label="`${formatTypeLabel('查看', resource.type)} ${resource.name}`" @click="open(resource)">
             {{ canEdit(resource) ? '编辑' : '详情' }}
           </el-button>
         </div>
@@ -196,34 +184,34 @@ function save() {
       <el-icon><Collection /></el-icon>
       <p>{{ emptyMessage }}</p>
       <el-button v-if="search.trim()" @click="search = ''">清除搜索</el-button>
-      <el-button v-else-if="scopeFilter !== 'shared'" :icon="Plus" @click="open()">添加资源</el-button>
+      <el-button v-else :icon="Plus" @click="open()">{{ addLabel }}</el-button>
     </div>
 
     <el-dialog v-model="dialogOpen" :title="title" width="min(540px, calc(100vw - 30px))">
       <div class="resource-dialog-body">
-        <section v-if="selectedResource" class="resource-summary" aria-label="资源来源与授权">
+        <section v-if="selectedResource" class="resource-summary" aria-label="来源与授权">
           <h2 v-if="detailMode">{{ selectedResource.name }}</h2>
           <dl>
             <div><dt>来源</dt><dd>{{ ownerLabel }}</dd></div>
             <div><dt>我的权限</dt><dd>{{ accessLabel }}</dd></div>
-            <div><dt>资源类型</dt><dd>{{ selectedResource.type }}</dd></div>
+            <div><dt>类型</dt><dd>{{ selectedResource.type }}</dd></div>
             <div><dt>当前状态</dt><dd>{{ selectedResource.status }}</dd></div>
           </dl>
           <p v-if="reason" class="resource-unavailable">{{ reason }}</p>
           <p v-if="detailMode && selectedResource.description" class="muted resource-description">{{ selectedResource.description }}</p>
         </section>
         <el-form v-if="!detailMode" label-position="top" @submit.prevent="save">
-          <el-form-item label="名称" required><el-input v-model="name" maxlength="60" placeholder="输入资源名称" /></el-form-item>
-          <div class="form-row">
-            <el-form-item label="类型"><el-select v-model="resourceType"><el-option v-for="type in resourceTypes" :key="type" :value="type" :label="type" /></el-select></el-form-item>
-            <el-form-item label="状态"><el-select v-model="resourceStatus"><el-option v-for="status in statuses" :key="status" :value="status" :label="status" /></el-select></el-form-item>
+          <el-form-item :label="inputNameLabel" required><el-input v-model="name" maxlength="60" :aria-label="inputNameLabel" :placeholder="formatTypeLabel('输入', resourceType, '名称')" /></el-form-item>
+          <div :class="{ 'form-row': resourceId }">
+            <el-form-item v-if="resourceId" label="类型"><el-select v-model="resourceType" aria-label="类型"><el-option v-for="type in editableTypes" :key="type" :value="type" :label="type" /></el-select></el-form-item>
+            <el-form-item label="状态"><el-select v-model="resourceStatus" aria-label="状态"><el-option v-for="status in statuses" :key="status" :value="status" :label="status" /></el-select></el-form-item>
           </div>
-          <el-form-item label="用途说明"><el-input v-model="description" type="textarea" :rows="4" maxlength="400" placeholder="说明这项资源能用于哪些工作。" /></el-form-item>
+          <el-form-item label="用途说明"><el-input v-model="description" type="textarea" :rows="4" maxlength="400" :placeholder="formatTypeLabel('说明该', resourceType, '的适用场景')" /></el-form-item>
           <el-form-item label="共享成员">
-            <el-select v-model="recipientIds" aria-label="共享成员" multiple filterable clearable placeholder="选择可使用资源的成员">
+            <el-select v-model="recipientIds" aria-label="共享成员" multiple filterable clearable placeholder="选择共享对象">
               <el-option v-for="user in recipients" :key="user.id" :value="user.id" :label="user.name + ' · ' + user.department" />
             </el-select>
-            <p class="resource-sharing-hint muted">共享后，成员可在资源库查看并绑定到自己的助理。移除成员并保存即可收回。</p>
+            <p class="resource-sharing-hint muted">共享后，成员可在资产库查看并绑定到自己的助理。移除成员并保存即可收回。</p>
           </el-form-item>
         </el-form>
         <section v-if="selectedResource" class="resource-dependencies" aria-label="配置引用">
@@ -239,7 +227,7 @@ function save() {
       </div>
       <template #footer>
         <el-button @click="dialogOpen = false">{{ detailMode ? '关闭' : '取消' }}</el-button>
-        <el-button v-if="!detailMode" type="primary" :disabled="!name.trim()" @click="save">保存资源</el-button>
+        <el-button v-if="!detailMode" type="primary" :disabled="!name.trim()" @click="save">{{ saveLabel }}</el-button>
       </template>
     </el-dialog>
   </section>
@@ -248,7 +236,6 @@ function save() {
 <style scoped>
 .resource-toolbar { flex-wrap: nowrap; justify-content: flex-start; gap: 10px; }
 .resource-search { flex: 0 1 184px; min-width: 0; }
-.resource-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 13px; }
 .resource-card { display: flex; flex-direction: column; padding: 16px; min-width: 0; }
 .card-top, .card-footer { display: flex; justify-content: space-between; align-items: center; gap: 7px; }
 .resource-icon { display: grid; place-items: center; width: 37px; height: 37px; border-radius: 9px; color: var(--accent); background: #edf2ff; font-size: 17px; }

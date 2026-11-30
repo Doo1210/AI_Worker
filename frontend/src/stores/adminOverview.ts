@@ -63,7 +63,7 @@ export const useAdminOverviewStore = defineStore('admin-overview', () => {
         to: organization.canManagePlatform ? { name: 'admin-plugins', params: { id: item.id } } : undefined, related: related(affected),
         facts: [{ label: '启用版本', value: item.version }, { label: '加载状态', value: item.enabled ? item.loadStatus : '已停用' }, { label: '处置分工', value: '平台运维人员检查插件及其依赖，确认加载通过。' }] })
     }
-    for (const item of capabilities.filter(item => !item.enabled && ['模型', 'MCP', '技能', '知识', '工具'].includes(item.type))) {
+    for (const item of capabilities.filter(item => !item.enabled && !['工作台', '组织助理'].includes(item.type))) {
       const affected = organization.affectedByCapability(item.id).filter(capability => capability.id !== item.id && capability.enabled && capability.type !== 'AI 员工')
       if (!affected.length) continue
       affected.forEach(capability => covered.add(capability.id))

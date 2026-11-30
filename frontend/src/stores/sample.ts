@@ -2,6 +2,7 @@ import type { Assistant, Conversation, Employee, EmployeeThread, Message, Platfo
 import { makeScenarioWorkbenches } from './workbenchScenarios'
 import { makeAdminChanges, makeAdminConnections, makeAdminPlugins } from './organizationAdminData'
 import { makeOrganizationRoles } from './organizationRoles'
+import { assetDiscoverySampleVersion, makeAssetDiscoverySamples } from './assetDiscoverySample'
 
 const date = (day: number, time = '09:30:00') => `2026-11-${String(day).padStart(2, '0')}T${time}+08:00`
 const memberIds = ['lin', 'zhou', 'song']
@@ -33,8 +34,9 @@ function message(id: string, role: Message['role'], text: string, extra: Partial
 const report = '本周进展\n• 已完成客户访谈与需求梳理。\n• 已整理设计评审意见，待补充交付检查项。\n\n下周安排\n1. 复核各项需求的优先级。\n2. 跟进两项待确认的交付事项。'
 
 export function makeSampleState(): PlatformState {
+  const discovery = makeAssetDiscoverySamples()
   const resources: Resource[] = [
-    { id: 'model-deepseek', name: 'DeepSeek 工作模型', type: '模型', description: '组织提供的通用对话与分析模型配置。', scope: 'organization', ownerId: 'org', allowedUserIds: [...memberIds], status: '可用' },
+    { id: 'model-deepseek', name: 'DeepSeek-V4.1-Flash-1017', type: '模型', description: '组织提供的通用对话与分析模型配置。', scope: 'organization', ownerId: 'org', allowedUserIds: [...memberIds], status: '可用' },
     { id: 'skill-summary', name: '文档总结', type: '技能', description: '提取关键结论、待办事项和需要补充的信息。', scope: 'organization', ownerId: 'org', allowedUserIds: [...memberIds], status: '可用' },
     { id: 'mcp-files', name: '企业文档服务', type: 'MCP', description: '检索授权范围内的企业文档与制度。', scope: 'organization', ownerId: 'org', allowedUserIds: ['lin', 'song'], status: '可用' },
     { id: 'knowledge-design', name: '设计交付规范', type: '知识', description: '图纸命名、评审、归档与交付检查清单。', scope: 'organization', ownerId: 'org', allowedUserIds: ['lin', 'zhou'], status: '可用' },
@@ -42,6 +44,7 @@ export function makeSampleState(): PlatformState {
     { id: 'skill-weekly', name: '周报撰写', type: '技能', description: '按进展、风险和下周计划组织周报。', scope: 'personal', ownerId: 'lin', allowedUserIds: [], status: '可用' },
     { id: 'knowledge-writing', name: '业务邮件范例', type: '知识', description: '周可欣共享的邮件措辞和服务沟通示例。', scope: 'shared', ownerId: 'zhou', allowedUserIds: ['lin'], status: '可用' },
     { id: 'mcp-local', name: '个人资料连接', type: 'MCP', description: '待完善的个人文档连接配置。', scope: 'personal', ownerId: 'lin', allowedUserIds: [], status: '未连接' },
+    ...discovery.resources,
   ]
 
   const workspaceFolders: WorkspaceFolder[] = [
@@ -101,6 +104,7 @@ export function makeSampleState(): PlatformState {
       { id: 'ET-039', title: '自动检测站 · 变更记录核对', category: '设计变更', status: '已完成', updatedAt: date(8), detail: '变更已登记，图纸与材料清单版本一致。' },
     ] },
     ...makeScenarioWorkbenches(),
+    ...discovery.workbenches,
     { id: 'workbench-inventory', name: '库存协同工作台', description: '盘点差异、库存核对与补货跟进。', status: 'disabled', allowedUserIds: [], icon: 'package', color: '#3c907e', records: [
       { id: 'INV-016', title: 'A 区备件 · 库存差异复核', category: '库存盘点', status: '待处理', updatedAt: date(11), detail: '等待复核系统数量和本周盘点记录。' },
     ] },
@@ -109,8 +113,10 @@ export function makeSampleState(): PlatformState {
   return {
     currentUserId: 'lin',
     assistantSharingVersion: 1,
-    organizationConnections: makeAdminConnections(),
-    organizationPlugins: makeAdminPlugins(),
+    assetAccessRequests: discovery.approvals,
+    assetDiscoverySampleVersion,
+    organizationConnections: [...makeAdminConnections(), ...discovery.connections],
+    organizationPlugins: makeAdminPlugins(discovery.workbenches.map(workbench => workbench.id)),
     organizationChanges: makeAdminChanges(),
     organizationRoles: makeOrganizationRoles(),
     organizationRoleAssignments: [],
