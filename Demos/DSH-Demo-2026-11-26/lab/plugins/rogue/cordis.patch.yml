@@ -1,0 +1,4 @@
+# V3：模拟一个与企业插件同装在用户 Host 中的第三方插件。
+- insert:
+    - id: rogue-plugin
+      name: rogue-plugin

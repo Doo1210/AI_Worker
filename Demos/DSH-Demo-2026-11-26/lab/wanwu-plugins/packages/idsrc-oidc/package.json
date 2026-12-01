@@ -1,0 +1,116 @@
+{
+  "name": "@wanwu/idsrc-oidc",
+  "version": "0.1.0",
+  "description": "OIDC login",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "UNLICENSED",
+  "author": "万悟平台",
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml"
+  ],
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    }
+  },
+  "wanwu": {
+    "kind": "platform",
+    "extensionPoint": "identity-source",
+    "category": "connector",
+    "title": {
+      "zh": "OIDC 登录",
+      "en": "OIDC login"
+    },
+    "description": {
+      "zh": "经客户 OIDC / OAuth2 身份提供方登录（授权码＋PKCE），按用户名关联到已同步的组织架构。平台控制面插件。",
+      "en": "Login through the customer OIDC / OAuth2 identity provider (code flow with PKCE), linked to the synced directory. Platform control-plane plugin."
+    },
+    "publisher": {
+      "name": "万悟平台",
+      "type": "platform"
+    },
+    "capabilities": {
+      "tools": [],
+      "services": {
+        "injects": [
+          "identity"
+        ]
+      },
+      "settings": [
+        {
+          "id": "issuer",
+          "title": {
+            "zh": "身份提供方地址"
+          },
+          "type": "string",
+          "required": true
+        },
+        {
+          "id": "clientId",
+          "title": {
+            "zh": "客户端 ID"
+          },
+          "type": "string",
+          "required": true
+        },
+        {
+          "id": "clientSecret",
+          "title": {
+            "zh": "客户端密钥"
+          },
+          "type": "secret",
+          "required": true
+        },
+        {
+          "id": "usernameClaim",
+          "title": {
+            "zh": "用户名声明字段"
+          },
+          "type": "string"
+        },
+        {
+          "id": "scope",
+          "title": {
+            "zh": "登录请求范围"
+          },
+          "type": "string"
+        },
+        {
+          "id": "timeoutMs",
+          "title": {
+            "zh": "请求超时毫秒数"
+          },
+          "type": "number"
+        },
+        {
+          "id": "link",
+          "title": {
+            "zh": "关联的目录来源"
+          },
+          "type": "string"
+        }
+      ]
+    }
+  }
+}

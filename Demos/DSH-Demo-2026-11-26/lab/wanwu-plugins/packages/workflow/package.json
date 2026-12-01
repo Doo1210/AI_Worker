@@ -1,0 +1,102 @@
+{
+  "name": "@wanwu/workflow",
+  "version": "0.1.0",
+  "description": "Wanwu workflows",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "UNLICENSED",
+  "author": "万悟平台",
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml"
+  ],
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
+  },
+  "wanwu": {
+    "category": "connector",
+    "title": {
+      "zh": "万悟工作流",
+      "en": "Wanwu workflows"
+    },
+    "description": {
+      "zh": "列出并运行当前用户可见的万悟已发布工作流；运行前读取开始节点输入定义。迁移自 wanwu-dsh 演示插件。",
+      "en": "List and run published Wanwu workflows visible to the current user. Migrated from the wanwu-dsh demo."
+    },
+    "publisher": {
+      "name": "万悟平台",
+      "type": "platform"
+    },
+    "capabilities": {
+      "tools": [
+        {
+          "name": "wanwu_workflow_list",
+          "access": "read",
+          "title": {
+            "zh": "列出已发布工作流"
+          },
+          "scopes": [
+            "shared"
+          ]
+        },
+        {
+          "name": "wanwu_workflow_input",
+          "access": "read",
+          "title": {
+            "zh": "读取工作流输入定义"
+          },
+          "scopes": [
+            "shared"
+          ]
+        },
+        {
+          "name": "wanwu_workflow_run",
+          "access": "write",
+          "title": {
+            "zh": "运行工作流"
+          },
+          "scopes": [
+            "shared"
+          ]
+        }
+      ],
+      "services": {
+        "injects": [
+          "tools",
+          "wanwuEnterprise"
+        ]
+      },
+      "requires": {
+        "connections": [
+          "wanwu"
+        ]
+      }
+    },
+    "upstream": "wanwu"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "name": "@qingkong/shift-report",
+  "version": "1.0.0",
+  "description": "Shift report (Qingkong)",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "UNLICENSED",
+  "author": "晴空科技",
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml"
+  ],
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
+  },
+  "wanwu": {
+    "category": "report",
+    "title": {
+      "en": "Shift report (Qingkong)",
+      "zh": "交接班报告（晴空科技）"
+    },
+    "description": {
+      "en": "Third-party plugin: summarizes visible devices and their recent metrics into a shift handover report.",
+      "zh": "第三方插件：汇总当前可见设备的状态与最近 8 小时运行指标，生成交接班报告。依赖“设备台账”提供的设备服务。"
+    },
+    "publisher": {
+      "name": "晴空科技",
+      "type": "third-party"
+    },
+    "readOnlyTools": [
+      "qingkong_shift_report"
+    ]
+  },
+  "publishConfig": {
+    "registry": "http://registry:4873/"
+  },
+  "dependencies": {
+    "@wanwu/device": "^1.0.0"
+  }
+}

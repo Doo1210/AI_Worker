@@ -1,0 +1,4 @@
+# 平台控制面插件：由身份对接进程按部署配置加载（每个租户的每个身份来源一行），不进用户 Host 与插件市场。
+- insert:
+    - id: wanwu-idsrc-oidc
+      name: '@wanwu/idsrc-oidc'

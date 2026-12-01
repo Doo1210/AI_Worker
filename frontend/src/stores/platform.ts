@@ -1,6 +1,7 @@
 import { capabilityNodes, dependencyIssues } from '@/adminDependencies'
 import { defaultWorkbenchIds, demoWorkbenchIds, isAssetDiscoverable, type AssetAccessRequest } from '@/assetAccess'
 import { useAdminUsageStore } from './adminUsage'
+import { addAssistantCatalogSamples } from './assistantCatalogSample'
 import { assetDiscoverySampleVersion, makeAssetDiscoverySamples, makePendingAssetRequests, previousSampleModelNames } from './assetDiscoverySample'
 import { computed, reactive, shallowRef, toRefs, watch } from 'vue'
 import { defineStore } from 'pinia'
@@ -207,6 +208,7 @@ export interface PlatformState {
   currentUserId: string
   users: User[]
   assistantSharingVersion: number
+  assistantCatalogSampleVersion: number
   assistants: Assistant[]
   conversations: Conversation[]
   files: WorkspaceFile[]
@@ -482,8 +484,10 @@ function loadState(): PlatformState {
         }
         const migratedEtPair = migrateEtDesignPair(state, designWorkbench)
         const migratedDiscoverySamples = migrateAssetDiscoverySamples(state, seed.resources, parsed.assetDiscoverySampleVersion)
+        state.assistantCatalogSampleVersion = typeof parsed.assistantCatalogSampleVersion === 'number' ? parsed.assistantCatalogSampleVersion : 0
+        const migratedAssistantCatalog = addAssistantCatalogSamples(state)
         const migratedAssetCopy = migratePresetAssetCopy(state)
-        if (migrateAssistantSharing || removedWorkbenches || newWorkbenches.length || migratedEtPair || migratedDepartments || migratedWorkbenchConfiguration || migratedConversationTimes || migratedDiscoverySamples || migratedAssetCopy) persistState(state)
+        if (migrateAssistantSharing || removedWorkbenches || newWorkbenches.length || migratedEtPair || migratedDepartments || migratedWorkbenchConfiguration || migratedConversationTimes || migratedDiscoverySamples || migratedAssistantCatalog || migratedAssetCopy) persistState(state)
         return state
       }
     }
@@ -914,7 +918,7 @@ export const usePlatformStore = defineStore('platform', () => {
     if (!directory) throw new Error('当前账号已无法访问此会话的工作目录。')
     if (assistant.scope === 'organization' && !isReady(assistant.id)) {
       const reason = dependencyIssues(assistant.id, nodes.value, state.organizationConnections, state.organizationPlugins, currentUser.value.id).join('；')
-      useAdminUsageStore().record({ userId: conversation.userId, targetId: assistant.id, kind: 'assistant', operation: '助理请求', status: '失败', inputTokens: 0, outputTokens: 0, priced: false, source: '原型操作', note: '执行前依赖检查未通过：' + reason })
+      useAdminUsageStore().record({ userId: conversation.userId, targetId: assistant.id, kind: 'assistant', operation: '助理请求', status: '失败', metering: 'not-called', inputTokens: 0, outputTokens: 0, priced: false, source: '原型操作', note: '执行前依赖检查未通过：' + reason })
       throw new Error('助理依赖尚未就绪：' + reason)
     }
     const allowedFiles = directory.files.filter(file => references.includes(file.id))
@@ -941,7 +945,7 @@ export const usePlatformStore = defineStore('platform', () => {
         }))
       }
       conversation.updatedAt = nowIso()
-      if (assistant.scope === 'organization') useAdminUsageStore().record({ userId: conversation.userId, targetId: assistant.id, kind: 'assistant', operation: '助理请求', status: '成功', modelId: resources.find(item => item.type === '模型')?.id, inputTokens: 0, outputTokens: 0, priced: false, source: '原型操作', note: '已记录模拟回复；Token 未接入真实计量。' })
+      if (assistant.scope === 'organization') useAdminUsageStore().record({ userId: conversation.userId, targetId: assistant.id, kind: 'assistant', operation: '助理请求', status: '成功', modelId: resources.find(item => item.type === '模型')?.id, metering: 'uncollected', inputTokens: 0, outputTokens: 0, priced: false, source: '原型操作', note: '已记录模拟回复；Token 未接入真实计量。' })
     } finally {
       pendingConversations.delete(id)
     }

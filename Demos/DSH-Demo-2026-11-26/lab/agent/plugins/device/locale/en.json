@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Device registry",
+    "description": "Query devices visible in the current organization and provide the device service to other plugins."
+  }
+}

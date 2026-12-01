@@ -1,0 +1,112 @@
+{
+  "name": "@wanwu/des-expert",
+  "version": "0.1.0",
+  "description": "DES experts and projects",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "UNLICENSED",
+  "author": "万悟平台",
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml"
+  ],
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
+  },
+  "wanwu": {
+    "category": "connector",
+    "title": {
+      "zh": "DES 专家与项目",
+      "en": "DES experts and projects"
+    },
+    "description": {
+      "zh": "查询当前用户可见的 DES 专家、项目与任务，并向专家提问（会在 DES 中创建对话）。DES 接口为待对接约定。",
+      "en": "List DES experts, projects and tasks visible to the current user and ask an expert. DES endpoints are provisional."
+    },
+    "publisher": {
+      "name": "万悟平台",
+      "type": "platform"
+    },
+    "capabilities": {
+      "tools": [
+        {
+          "name": "wanwu_expert_list",
+          "access": "read",
+          "title": {
+            "zh": "列出 DES 专家"
+          },
+          "scopes": [
+            "shared"
+          ]
+        },
+        {
+          "name": "wanwu_expert_ask",
+          "access": "write",
+          "title": {
+            "zh": "发起 DES 专家对话"
+          },
+          "scopes": [
+            "shared"
+          ]
+        },
+        {
+          "name": "wanwu_project_list",
+          "access": "read",
+          "title": {
+            "zh": "列出 DES 项目"
+          },
+          "scopes": [
+            "shared"
+          ]
+        },
+        {
+          "name": "wanwu_project_tasks",
+          "access": "read",
+          "title": {
+            "zh": "查询项目任务"
+          },
+          "scopes": [
+            "shared"
+          ]
+        }
+      ],
+      "services": {
+        "injects": [
+          "tools",
+          "wanwuEnterprise"
+        ]
+      },
+      "requires": {
+        "connections": [
+          "des"
+        ]
+      }
+    },
+    "upstream": "des"
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "name": "@wanwu/idsrc-ldap",
+  "version": "0.1.0",
+  "description": "LDAP / AD identity source",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "UNLICENSED",
+  "author": "万悟平台",
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml"
+  ],
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    }
+  },
+  "wanwu": {
+    "kind": "platform",
+    "extensionPoint": "identity-source",
+    "category": "connector",
+    "title": {
+      "zh": "LDAP / AD 身份来源",
+      "en": "LDAP / AD identity source"
+    },
+    "description": {
+      "zh": "把客户 LDAP 或 AD 的组织单元、人员与群组同步进万悟 IAM，并校验账号密码登录。平台控制面插件。",
+      "en": "Syncs OUs, people and groups from customer LDAP or AD into Wanwu IAM and checks password logins. Platform control-plane plugin."
+    },
+    "publisher": {
+      "name": "万悟平台",
+      "type": "platform"
+    },
+    "capabilities": {
+      "tools": [],
+      "services": {
+        "injects": [
+          "identity"
+        ]
+      },
+      "settings": [
+        {
+          "id": "url",
+          "title": {
+            "zh": "LDAP 服务地址"
+          },
+          "type": "string",
+          "required": true
+        },
+        {
+          "id": "baseDN",
+          "title": {
+            "zh": "目录搜索基准 DN"
+          },
+          "type": "string",
+          "required": true
+        },
+        {
+          "id": "bindDN",
+          "title": {
+            "zh": "服务账号 DN"
+          },
+          "type": "string",
+          "required": true
+        },
+        {
+          "id": "bindPassword",
+          "title": {
+            "zh": "服务账号密码"
+          },
+          "type": "secret",
+          "required": true
+        },
+        {
+          "id": "preset",
+          "title": {
+            "zh": "目录类型预设"
+          },
+          "type": "string"
+        },
+        {
+          "id": "filters",
+          "title": {
+            "zh": "目录预设覆盖项"
+          },
+          "type": "object"
+        },
+        {
+          "id": "orgFilter",
+          "title": {
+            "zh": "组织筛选条件"
+          },
+          "type": "string"
+        },
+        {
+          "id": "groupFilter",
+          "title": {
+            "zh": "群组筛选条件"
+          },
+          "type": "string"
+        },
+        {
+          "id": "userFilter",
+          "title": {
+            "zh": "用户筛选条件"
+          },
+          "type": "string"
+        },
+        {
+          "id": "excludeOrgs",
+          "title": {
+            "zh": "排除的组织单元"
+          },
+          "type": "array"
+        },
+        {
+          "id": "roleMap",
+          "title": {
+            "zh": "群组到角色的映射"
+          },
+          "type": "object"
+        },
+        {
+          "id": "sizeLimit",
+          "title": {
+            "zh": "目录搜索条数上限"
+          },
+          "type": "number"
+        },
+        {
+          "id": "timeoutMs",
+          "title": {
+            "zh": "连接超时毫秒数"
+          },
+          "type": "number"
+        },
+        {
+          "id": "tls",
+          "title": {
+            "zh": "TLS 连接参数"
+          },
+          "type": "object"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "LDAP / AD 身份来源",
+    "description": "把客户 LDAP 或 AD 的组织单元、人员与群组同步进万悟 IAM，并校验账号密码登录。平台控制面插件。"
+  }
+}

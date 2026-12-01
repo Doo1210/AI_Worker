@@ -1,0 +1,3 @@
+- insert:
+    - id: wanwu-superagent-activity
+      name: '@wanwu/superagent-activity'

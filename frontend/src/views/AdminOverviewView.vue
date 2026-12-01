@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { ElDrawer } from 'element-plus'
 import {
   ArrowRight, BadgeDollarSign, Bot, Boxes, ChevronRight, CircleAlert, ClipboardList,
   Clock3, Layers3, MessagesSquare, RefreshCw, UsersRound,
 } from 'lucide-vue-next'
 import PageHeader from '@/components/PageHeader.vue'
+import { adminRunLocation, adminRunMenus, runKinds } from '@/adminRunRoutes'
 import { useAdminOverviewStore, type OverviewDetailRow, type OverviewMetric, type OverviewPeriod } from '@/stores/adminOverview'
 import { useOrganizationAdminStore } from '@/stores/organizationAdmin'
 import { useAssetAccessStore } from '@/stores/assetAccess'
@@ -41,7 +42,7 @@ const drawerOpen = computed({
   set: value => { if (!value) void router.replace({ query: { ...route.query, metric: undefined, record: undefined } }) },
 })
 const trendOptions = [
-  { id: 'assistant', name: '助理请求' }, { id: 'workbench', name: '工作台使用' },
+  { id: 'assistant', name: '助理请求' }, { id: 'workbench', name: '工作台活动' },
 ] as const
 const trendType = computed(() => trendOptions.find(item => item.id === route.query.trend) ?? trendOptions[0])
 const trendMaximum = computed(() => Math.max(1, ...data.value.trend.map(item => item[trendType.value.id])))
@@ -63,8 +64,19 @@ function metricLocation(id: OverviewMetric, record?: string) {
   return { name: 'admin-overview', query: { ...route.query, metric: id, record } }
 }
 
+function runListLocation(kind: 'assistant' | 'workbench') {
+  return adminRunLocation(kind, { period: period.value, department: departmentId.value || undefined, returnTo: route.fullPath })
+}
+
+function withOverviewReturn(to: RouteLocationRaw | undefined) {
+  if (to && typeof to === 'object' && 'name' in to && runKinds.some(kind => adminRunMenus[kind].route === to.name)) {
+    return { ...to, query: { ...to.query, returnTo: route.fullPath } }
+  }
+  return to
+}
+
 function detailLocation(row: OverviewDetailRow) {
-  return row.facts && currentMetric.value ? metricLocation(currentMetric.value.id, row.id) : row.to
+  return row.facts && currentMetric.value ? metricLocation(currentMetric.value.id, row.id) : withOverviewReturn(row.to)
 }
 
 function formatTime(value: string) {
@@ -106,7 +118,7 @@ function statusTone(status: string) {
             </div>
             <div class="metric-grid" role="group" aria-label="活动指标">
               <RouterLink v-for="metric in activityMetrics" :key="metric.id" class="metric-link"
-                :class="'metric-' + metric.id" :to="metricLocation(metric.id)" :aria-label="'查看' + metric.label + '明细'">
+                :class="'metric-' + metric.id" :to="metric.id === 'assistant' || metric.id === 'workbench' ? runListLocation(metric.id) : metricLocation(metric.id)" :aria-label="'查看' + metric.label + '明细'">
                 <span class="metric-heading">
                   <component :is="metricIcons[metric.id]" :size="16" aria-hidden="true" />
                   <span>{{ metric.label }}</span><ChevronRight :size="14" class="metric-arrow" aria-hidden="true" />
@@ -197,11 +209,13 @@ function statusTone(status: string) {
         <section class="panel overview-panel" aria-labelledby="recent-runs-title">
           <header class="section-heading">
             <h2 id="recent-runs-title">最近运行</h2>
-            <RouterLink :to="{ name: 'admin-activity', query: { period, department: departmentId || undefined } }" class="text-link">查看全部 <ArrowRight :size="14" aria-hidden="true" /></RouterLink>
+            <div class="overview-run-links">
+              <RouterLink v-for="kind in runKinds" :key="kind" :to="runListLocation(kind)" class="text-link">{{ adminRunMenus[kind].title }} <ArrowRight :size="14" aria-hidden="true" /></RouterLink>
+            </div>
           </header>
           <ul v-if="data.runs.length" class="run-list" aria-label="最近运行">
             <li v-for="item in data.runs.slice(0, 5)" :key="item.id">
-              <RouterLink :to="item.to" class="run-link" :aria-label="'查看运行 ' + item.title">
+              <RouterLink :to="withOverviewReturn(item.to) ?? item.to" class="run-link" :aria-label="'查看运行 ' + item.title">
                 <span class="run-icon"><Bot :size="17" aria-hidden="true" /></span>
                 <span class="run-copy"><strong>{{ item.title }}</strong><span>{{ item.employee }} · {{ item.origin }}</span></span>
                 <span class="run-trailing">
@@ -238,6 +252,9 @@ function statusTone(status: string) {
                   <span><strong>{{ row.title }}</strong><small>{{ row.subtitle }}</small></span>
                   <span class="detail-value">{{ row.value }}<ChevronRight v-if="detailLocation(row)" :size="14" aria-hidden="true" /></span>
                 </component>
+                <div v-if="currentMetric.id === 'members' && row.related?.length" class="overview-run-links member-run-links">
+                  <RouterLink v-for="item in row.related" :key="item.id" :to="withOverviewReturn(item.to) ?? item.to" class="text-link">{{ item.title }} <ArrowRight :size="14" aria-hidden="true" /></RouterLink>
+                </div>
               </li>
             </ul>
             <el-empty v-else description="该范围内暂无记录" :image-size="70" />
@@ -291,6 +308,8 @@ function statusTone(status: string) {
 .scope-note, .refresh-time { color: var(--muted); font-size: 12px; }
 .text-link { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 13px; white-space: nowrap; }
 .text-link:hover { text-decoration: underline; }
+.overview-run-links { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.member-run-links { padding: 0 0 10px; }
 .count-badge { min-width: 20px; padding: 2px 6px; border-radius: var(--radius-pill); background: var(--surface-muted); color: var(--muted); font-size: 12px; text-align: center; }
 .current-attention .count-badge { background: var(--warning-fill); color: var(--warning-text); }
 .trend-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }

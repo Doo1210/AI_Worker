@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1044" viewBox="0 0 1280 1044" role="img" aria-labelledby="title description">
+  <title id="title">团队共创与复用</title>
+  <desc id="description">团队将验证过的助理插件、业务工作台插件、系统嵌入插件和组织 AI 员工插件纳入资源库，按客户业务需求组合交付。通用插件经验证后回库，场景方案在同类项目验证复用。场景交付和行业版共用 DeepSeek Harness 执行引擎与企业平台服务。</desc>
+  <style>
+    text { font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; }
+    .title { fill: #182c41; font-size: 38px; font-weight: 700; }
+    .lane-title { fill: #405c74; font-size: 22px; font-weight: 700; }
+    .card-title { fill: #182c41; font-size: 24px; font-weight: 700; }
+    .card-summary { fill: #40576d; font-size: 19px; }
+    .plugin-label { fill: #254465; font-size: 20px; font-weight: 600; }
+    .connector-label { fill: #405c74; font-size: 17px; }
+    .foundation-title { fill: #fff; font-size: 30px; font-weight: 700; }
+    .module-title { fill: #fff; font-size: 24px; font-weight: 700; }
+    .module-summary { fill: #e3eef7; font-size: 19px; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#58728c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect width="1280" height="1044" fill="#fff"/>
+  <text x="48" y="76" class="title">团队共创与复用</text>
+
+  <g aria-label="插件建设与积累">
+    <text x="48" y="124" class="lane-title">插件建设与积累</text>
+
+    <rect x="48" y="148" width="636" height="84" rx="14" fill="#f6f9fd" stroke="#ccdcee" stroke-width="2"/>
+    <text x="72" y="182" class="card-title">插件与行业能力</text>
+    <text x="72" y="213" class="card-summary">dsh 生态插件、公司已有专业产品与接口</text>
+
+    <rect x="48" y="282" width="636" height="168" rx="16" fill="#f0f5fc" stroke="#ccdcee" stroke-width="2"/>
+    <text x="72" y="321" class="card-title">团队插件资源库</text>
+    <g fill="#fff" stroke="#ccdcee">
+      <rect x="72" y="339" width="288" height="41" rx="8"/>
+      <rect x="372" y="339" width="288" height="41" rx="8"/>
+      <rect x="72" y="391" width="288" height="41" rx="8"/>
+      <rect x="372" y="391" width="288" height="41" rx="8"/>
+    </g>
+    <text x="92" y="367" class="plugin-label">助理插件</text>
+    <text x="392" y="367" class="plugin-label">业务工作台插件</text>
+    <text x="92" y="419" class="plugin-label">系统嵌入插件</text>
+    <text x="392" y="419" class="plugin-label">组织 AI 员工插件</text>
+  </g>
+
+  <g aria-label="客户项目交付">
+    <text x="780" y="124" class="lane-title">客户项目交付</text>
+
+    <rect x="780" y="148" width="452" height="84" rx="14" fill="#f4faf8" stroke="#c9e0d9" stroke-width="2"/>
+    <text x="804" y="182" class="card-title">客户业务需求</text>
+    <text x="804" y="213" class="card-summary">明确业务结果、接入范围与验收标准</text>
+
+    <rect x="780" y="282" width="452" height="168" rx="16" fill="#edf6f3" stroke="#c9e0d9" stroke-width="2"/>
+    <text x="804" y="331" class="card-title">共创开发与交付</text>
+    <text x="804" y="370" class="card-summary">按场景组合插件与连接</text>
+    <text x="804" y="400" class="card-summary">在客户环境中适配与验收</text>
+
+    <rect x="780" y="514" width="452" height="90" rx="14" fill="#f4faf8" stroke="#c9e0d9" stroke-width="2"/>
+    <text x="804" y="550" class="card-title">客户可用的业务场景</text>
+    <text x="804" y="581" class="card-summary">按客户流程上线并验收</text>
+  </g>
+
+  <g aria-label="场景方案与行业版">
+    <rect x="48" y="514" width="636" height="90" rx="14" fill="#f0f5fc" stroke="#ccdcee" stroke-width="2"/>
+    <text x="72" y="550" class="card-title">可复用场景方案</text>
+    <text x="72" y="581" class="card-summary">插件组合、岗位模板、连接适配和部署说明</text>
+
+    <rect x="48" y="654" width="540" height="84" rx="14" fill="#f6f9fd" stroke="#ccdcee" stroke-width="2"/>
+    <text x="72" y="689" class="card-title">同类项目验证复用</text>
+    <text x="72" y="719" class="card-summary">核对插件复用范围，记录适配与维护工时</text>
+
+    <rect x="684" y="654" width="548" height="84" rx="14" fill="#f0f5fc" stroke="#ccdcee" stroke-width="2"/>
+    <text x="708" y="689" class="card-title">形成行业版</text>
+    <text x="708" y="719" class="card-summary">覆盖相关业务，验证跨客户复用，具备维护条件</text>
+  </g>
+
+  <g fill="none" stroke="#58728c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)" aria-hidden="true">
+    <path d="M 366 232 V 276"/>
+    <path d="M 1006 232 V 276"/>
+    <path d="M 684 366 H 774"/>
+    <path d="M 804 450 V 480 H 366 V 508"/>
+    <path d="M 1006 450 V 508"/>
+    <path d="M 48 559 H 26 V 392 H 42" stroke-dasharray="5 6"/>
+    <path d="M 366 604 V 648"/>
+    <path d="M 588 696 H 678"/>
+  </g>
+  <text x="388" y="261" class="connector-label">样板验证与适配</text>
+  <text x="732" y="352" class="connector-label" text-anchor="middle">选用插件</text>
+  <text x="588" y="470" class="connector-label" text-anchor="middle">沉淀交付成果</text>
+  <text x="48" y="488" class="connector-label">通用插件验证后回库</text>
+
+  <g aria-label="共用平台运行底座">
+    <rect x="48" y="780" width="1184" height="216" rx="20" fill="#19324a"/>
+    <text x="76" y="827" class="foundation-title">共用平台运行底座</text>
+    <text x="1204" y="824" class="module-summary" text-anchor="end">场景交付与行业版共用</text>
+
+    <g aria-label="DeepSeek Harness 执行引擎">
+      <rect x="76" y="851" width="556" height="118" rx="12" fill="#294861"/>
+      <text x="96" y="887" class="module-title">DeepSeek Harness 执行引擎</text>
+      <text x="96" y="918" class="module-summary">会话与模型调用 · 工具调用</text>
+      <text x="96" y="945" class="module-summary">插件加载 · 工作目录与执行环境</text>
+    </g>
+
+    <g aria-label="企业平台服务">
+      <rect x="648" y="851" width="556" height="118" rx="12" fill="#294861"/>
+      <text x="668" y="887" class="module-title">企业平台服务</text>
+      <text x="668" y="918" class="module-summary">组织与权限 · 资源与系统连接</text>
+      <text x="668" y="945" class="module-summary">插件授权与版本管理 · 运行监管</text>
+    </g>
+  </g>
+</svg>

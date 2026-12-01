@@ -8,6 +8,7 @@ import {
 } from 'lucide-vue-next'
 import { ElMessage, ElSwitch } from 'element-plus'
 import { adminCatalogs, adminCapabilityLink, type AdminCatalogName } from '@/adminCatalogs'
+import { isAdminRunLocation } from '@/adminRunRoutes'
 import { isAssetDiscoverable } from '@/assetAccess'
 import { useOrganizationAdminStore, type AdminCapability, type AdminConnection } from '@/stores/organizationAdmin'
 import AdminObjectChanges from '@/components/AdminObjectChanges.vue'
@@ -65,11 +66,12 @@ const authorizationTitle = computed(() => isWorkbench.value ? '使用授权' : i
 const listLink = computed(() => ({
   name: catalogName.value,
   params: { id: '' },
-  query: { ...route.query, tab: undefined, returnTo: undefined, type: typeFilter.value || undefined },
+  query: { ...route.query, tab: undefined, returnTo: undefined, type: typeOptions.value.length > 1 ? typeFilter.value || undefined : undefined },
 }))
 const paired = computed(() => organization.capabilities.find(item => item.id === selected.value?.pairedId))
 const pairedType = computed(() => selected.value?.type === '工作台' ? '组织助理'
   : selected.value?.type === '组织助理' ? '工作台' : undefined)
+const pairLabel = computed(() => pairedType.value === '组织助理' ? '配套助理' : '配套工作台')
 const pairOptions = computed(() => organization.capabilities.filter(item => item.type === pairedType.value
   && (!item.pairedId || item.pairedId === selected.value?.id)))
 const newPairedMemberCount = computed(() => {
@@ -297,7 +299,7 @@ function saveActivation() {
                 </span>
                 <div class="name-text">
                   <h2>{{ item.name }}</h2>
-                  <p class="muted">{{ employeeRole(item.id) || item.type }}<template v-if="memberName(item.maintainerId)"> · {{ memberName(item.maintainerId) }}</template></p>
+                  <p class="muted">{{ employeeRole(item.id) || (item.type === '组织助理' ? '助理' : item.type) }}<template v-if="memberName(item.maintainerId)"> · {{ memberName(item.maintainerId) }}</template></p>
                 </div>
                 <el-tag size="small" :type="statusTone(item)" effect="light" disable-transitions>{{ displayStatus(item) }}</el-tag>
               </div>
@@ -327,7 +329,8 @@ function saveActivation() {
           <RouterLink :to="listLink" class="back-link"><ArrowLeft :size="15" aria-hidden="true" /> 返回{{ catalog.title }}</RouterLink>
         </template>
         <template #actions>
-          <RouterLink v-if="organization.canViewRuns && ['组织助理', '工作台'].includes(selected.type)" class="capability-link" :to="{ name: 'admin-activity', query: { target: selected.id } }">查看运行</RouterLink><RouterLink v-if="organization.canViewRuns && ['组织助理', '工作台', '模型'].includes(selected.type)" class="capability-link" :to="{ name: 'admin-usage', query: selected.type === '模型' ? { model: selected.id } : { target: selected.id } }">查看用量</RouterLink><RouterLink v-if="typeof route.query.returnTo === 'string' && route.query.returnTo.startsWith('/admin/activity')" class="capability-link" :to="route.query.returnTo">返回运行记录</RouterLink>
+          <RouterLink v-if="organization.canViewRuns && ['组织助理', '工作台', '模型'].includes(selected.type)" class="capability-link" :to="{ name: 'admin-usage', query: selected.type === '模型' ? { model: selected.id } : { target: selected.id } }">查看用量</RouterLink>
+          <RouterLink v-if="organization.canViewRuns && isAdminRunLocation(route.query.returnTo)" class="capability-link" :to="route.query.returnTo">返回运行记录</RouterLink>
           <RouterLink v-if="developmentLink" class="capability-link" :to="developmentLink">
             前往工作门户配置 <ArrowUpRight :size="14" />
           </RouterLink>
@@ -344,7 +347,7 @@ function saveActivation() {
       </PageHeader>
 
       <dl class="panel detail-overview" :class="{ 'without-usage': !showsUsage(selected) }">
-        <div class="detail-identity"><dt>类型</dt><dd>{{ selected.type }}</dd></div>
+        <div class="detail-identity"><dt>类型</dt><dd>{{ selected.type === '组织助理' ? '助理' : selected.type }}</dd></div>
         <div>
           <dt>组织启用</dt>
           <dd>
@@ -425,8 +428,8 @@ function saveActivation() {
             </RouterLink>
           </div>
           <el-form v-if="isAdmin" label-position="top" @submit.prevent="savePair">
-            <el-form-item :label="`配套${pairedType}`">
-              <el-select v-model="pairDraft" clearable filterable :value-on-clear="''" placeholder="选择配套项（可选）" :aria-label="`配套${pairedType}`">
+            <el-form-item :label="pairLabel">
+              <el-select v-model="pairDraft" clearable filterable :value-on-clear="''" placeholder="选择配套项（可选）" :aria-label="pairLabel">
                 <el-option v-for="item in pairOptions" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>

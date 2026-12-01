@@ -3,6 +3,7 @@ import { makeScenarioWorkbenches } from './workbenchScenarios'
 import { makeAdminChanges, makeAdminConnections, makeAdminPlugins } from './organizationAdminData'
 import { makeOrganizationRoles } from './organizationRoles'
 import { assetDiscoverySampleVersion, makeAssetDiscoverySamples, makePendingAssetRequests } from './assetDiscoverySample'
+import { addAssistantCatalogSamples } from './assistantCatalogSample'
 
 const date = (day: number, time = '09:30:00') => `2026-11-${String(day).padStart(2, '0')}T${time}+08:00`
 const memberIds = ['lin', 'zhou', 'song']
@@ -111,9 +112,10 @@ export function makeSampleState(): PlatformState {
   ]
 
   const organizationConnections = [...makeAdminConnections(), ...discovery.connections]
-  return {
+  const state: PlatformState = {
     currentUserId: 'lin',
     assistantSharingVersion: 1,
+    assistantCatalogSampleVersion: 0,
     assetAccessRequests: [...makePendingAssetRequests(resources, workbenches, organizationConnections), ...discovery.approvals],
     assetDiscoverySampleVersion,
     organizationConnections,
@@ -140,4 +142,6 @@ export function makeSampleState(): PlatformState {
     ],
     resources, files, workspaceFolders, conversations, employees, threads, tasks, workbenches,
   }
+  addAssistantCatalogSamples(state)
+  return state
 }

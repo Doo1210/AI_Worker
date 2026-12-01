@@ -1,0 +1,64 @@
+{
+  "name": "@wanwu/knowledge",
+  "version": "1.1.0",
+  "description": "Wanwu enterprise knowledge resources",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "UNLICENSED",
+  "author": "万悟平台",
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml"
+  ],
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
+  },
+  "wanwu": {
+    "category": "knowledge",
+    "title": {
+      "en": "Enterprise knowledge",
+      "zh": "企业知识库"
+    },
+    "description": {
+      "en": "List, read, update and search enterprise knowledge resources.",
+      "zh": "按当前组织与可见范围列出、读取、更新企业知识资源；1.1 增加按关键词检索。"
+    },
+    "publisher": {
+      "name": "万悟平台",
+      "type": "platform"
+    },
+    "readOnlyTools": [
+      "wanwu_list_resources",
+      "wanwu_read_resource",
+      "wanwu_search_resources"
+    ]
+  },
+  "publishConfig": {
+    "registry": "http://registry:4873/"
+  }
+}

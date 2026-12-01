@@ -1,0 +1,15 @@
+{
+  "name": "wanwu-plugins",
+  "private": true,
+  "type": "module",
+  "description": "万悟平台插件仓库（原型）：平台团队维护的企业插件统一在此开发、检查、测试与发布",
+  "engines": { "node": ">=22.19.0" },
+  "devDependencies": {
+    "@wanwu/plugin-devkit": "link:../devkit"
+  },
+  "scripts": {
+    "check": "node scripts/each.mjs check",
+    "test": "node scripts/each.mjs test",
+    "verify": "node scripts/each.mjs check test"
+  }
+}

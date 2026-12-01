@@ -1,0 +1,4 @@
+# 插件包补丁：挂载本包的 Cordis 插件；依赖平台运行时提供的 wanwuEnterprise。
+- insert:
+    - id: wanwu-des-expert
+      name: '@wanwu/des-expert'

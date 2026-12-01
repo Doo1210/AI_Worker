@@ -1,0 +1,38 @@
+# 插件仓库 CI（Gitea Actions 示例，原型未在 CI 上运行）。
+#   合并请求：只检查与测试有改动的插件；合并到 main：全量；打 <包名>@<版本> 标签：发布到平台私有仓库，进入扫描与审核。
+name: plugins
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['@wanwu/*@*']
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24.11.1 }
+      - run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      - if: github.event_name == 'pull_request'
+        run: node scripts/each.mjs check test --changed origin/${{ github.base_ref }}
+      - if: github.event_name != 'pull_request'
+        run: node scripts/each.mjs check test
+  publish:
+    if: startsWith(github.ref, 'refs/tags/@wanwu/')
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24.11.1 }
+      - name: 发布到平台私有仓库（发布身份为 CI 的平台发布账号，令牌只在 CI 密钥中）
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"; NAME="${TAG%@*}"; VERSION="${TAG##*@}"
+          DIR=$(grep -l "\"name\": \"$NAME\"" packages/*/package.json | xargs dirname)
+          test "$(node -p "require('./$DIR/package.json').version")" = "$VERSION"
+          cd "$DIR" && npm publish --ignore-scripts --registry "$WANWU_REGISTRY" "--//${WANWU_REGISTRY#*//}:_authToken=$WANWU_PUBLISH_TOKEN"
+        env:
+          WANWU_REGISTRY: ${{ vars.WANWU_REGISTRY }}
+          WANWU_PUBLISH_TOKEN: ${{ secrets.WANWU_PUBLISH_TOKEN }}

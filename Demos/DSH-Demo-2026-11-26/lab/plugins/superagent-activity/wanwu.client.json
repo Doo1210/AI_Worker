@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "slots": [
+    { "name": "main", "id": "wanwu-superagent-activity" },
+    { "name": "sidebar.panellist", "id": "wanwu-superagent-activity" }
+  ],
+  "routes": []
+}

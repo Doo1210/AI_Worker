@@ -1,0 +1,4 @@
+# 第三方插件包补丁：挂载本包的 Cordis 插件；依赖“设备台账”的 wanwuDevices 服务。
+- insert:
+    - id: qingkong-shift-report
+      name: '@qingkong/shift-report'

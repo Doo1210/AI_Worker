@@ -90,7 +90,7 @@ watch([workbenchId, () => store.currentUser?.id], () => {
   searchText.value = ''
   statusFilter.value = ''
   categoryFilter.value = ''
-  if (store.visibleWorkbenches.some(item => item.id === workbenchId.value)) useAdminUsageStore().record({ userId: store.currentUser.id, targetId: workbenchId.value, kind: 'workbench', operation: '打开工作台', status: '成功', inputTokens: 0, outputTokens: 0, priced: false, source: '原型操作', note: '工作台访问记录，不计入模型用量。' })
+  if (store.visibleWorkbenches.some(item => item.id === workbenchId.value)) useAdminUsageStore().record({ userId: store.currentUser.id, targetId: workbenchId.value, kind: 'workbench', operation: '打开工作台', status: '成功', metering: 'not-called', inputTokens: 0, outputTokens: 0, priced: false, source: '原型操作', note: '工作台访问记录，不计入模型用量。' })
 }, { immediate: true })
 </script>
 

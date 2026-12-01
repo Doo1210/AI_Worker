@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "OIDC 登录",
+    "description": "经客户 OIDC / OAuth2 身份提供方登录（授权码＋PKCE），按用户名关联到已同步的组织架构。平台控制面插件。"
+  }
+}

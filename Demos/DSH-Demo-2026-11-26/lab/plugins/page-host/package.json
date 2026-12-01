@@ -1,0 +1,65 @@
+{
+  "name": "@wanwu/page-host",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml",
+    "wanwu.client.json"
+  ],
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "wanwu": {
+    "kind": "platform",
+    "title": {
+      "zh": "平台页面宿主",
+      "en": "Platform page host"
+    },
+    "description": {
+      "zh": "由平台注册唯一页面槽位，第三方页面在沙箱 iframe 中运行，不接触 DSH ctx。",
+      "en": "The platform owns the only page slot; third-party pages run in a sandboxed iframe without DSH ctx."
+    },
+    "category": "connector",
+    "publisher": {
+      "name": "万悟平台",
+      "type": "platform"
+    },
+    "capabilities": {
+      "pages": [
+        {
+          "id": "wanwu-page-host",
+          "slot": "main",
+          "title": {
+            "zh": "平台页面宿主"
+          }
+        }
+      ],
+      "services": {
+        "injects": []
+      },
+      "tools": []
+    }
+  }
+}

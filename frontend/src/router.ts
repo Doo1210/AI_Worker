@@ -1,11 +1,14 @@
 import type { Pinia } from 'pinia'
 import { createRouter, createWebHashHistory } from 'vue-router'
-import { adminCatalogs, adminCapabilityLink, catalogForType } from '@/adminCatalogs'
+import { adminCatalogs, catalogForType } from '@/adminCatalogs'
+import { adminRunKind, adminRunLocation, adminRunMenus } from '@/adminRunRoutes'
 import { useAssetAccessStore } from '@/stores/assetAccess'
 import { usePlatformStore } from '@/stores/platform'
 import { useOrganizationAdminStore } from '@/stores/organizationAdmin'
+import { useAdminRuntimeStore } from '@/stores/adminRuntime'
 
 const adminCatalogView = () => import('@/views/AdminCapabilitiesView.vue')
+const adminActivityView = () => import('@/views/AdminActivityView.vue')
 
 export function makeRouter(pinia: Pinia) {
   const router = createRouter({
@@ -37,13 +40,16 @@ export function makeRouter(pinia: Pinia) {
       { path: '/employees/:id/autonomous-tasks', name: 'employee-autonomous-tasks', component: () => import('@/views/EmployeeAutonomousTasksView.vue') },
       { path: '/employees/:id', name: 'employee-contact', component: () => import('@/views/EmployeesView.vue') },
       { path: '/admin/plugins/:id?', name: 'admin-plugins', component: () => import('@/views/AdminPluginsView.vue') },
-      { path: '/admin/activity', name: 'admin-activity', component: () => import('@/views/AdminActivityView.vue') },
+      { path: '/admin/activity', name: 'admin-activity', component: adminActivityView },
+      { path: adminRunMenus.assistant.path, name: adminRunMenus.assistant.route, component: adminActivityView, props: { kind: 'assistant' } },
+      { path: adminRunMenus.workbench.path, name: adminRunMenus.workbench.route, component: adminActivityView, props: { kind: 'workbench' } },
       { path: '/admin/usage', name: 'admin-usage', component: () => import('@/views/AdminUsageView.vue') },
       { path: '/admin/overview', name: 'admin-overview', component: () => import('@/views/AdminOverviewView.vue') },
       { path: '/admin/members/:id?', name: 'admin-members', component: () => import('@/views/AdminMembersView.vue') },
       { path: '/admin/departments', name: 'admin-departments', redirect: to => ({ name: 'admin-members', query: to.query }) },
       { path: '/admin/roles/:id?', name: 'admin-roles', component: () => import('@/views/AdminRolesView.vue') },
       { path: '/admin/workbenches/:id?', name: 'admin-workbenches', component: adminCatalogView },
+      { path: '/admin/assistants/:id?', name: 'admin-assistants', component: adminCatalogView },
       { path: '/admin/employees/:id?', name: 'admin-employees', component: adminCatalogView },
       { path: '/admin/resources/:id?', name: 'admin-resources', component: adminCatalogView },
       { path: '/admin/asset-requests', name: 'admin-asset-requests', component: () => import('@/views/AdminAssetRequestsView.vue') },
@@ -94,11 +100,34 @@ export function makeRouter(pinia: Pinia) {
       }
     }
     if (to.path.startsWith('/admin')) {
+      if (to.name === 'admin-activity' && organization.canViewRuns) {
+        const { kind, ...query } = to.query
+        const record = typeof query.record === 'string'
+          ? useAdminRuntimeStore(pinia).records.find(item => item.id === query.record) : undefined
+        const target = organization.capabilities.find(item => item.id === query.target)
+        const resolved = record?.kind ?? adminRunKind(target?.type)
+          ?? (kind === 'assistant' || kind === 'workbench' ? kind : undefined)
+        if (resolved) return { ...adminRunLocation(resolved, query), replace: true }
+        return { name: 'admin-overview', query: { period: query.period, department: query.department }, replace: true }
+      }
       if (to.name === 'admin-scenario-runs' && !organization.canVisitAdmin('admin-scenario-runs')) {
         return { path: organization.canOpenAdmin ? organization.adminHome : '/work/chat', replace: true }
       }
       if (to.name === 'admin-employees' && !admin && !organization.canViewCapabilities && organization.myEmployeeMaintenance.size) {
         return { name: 'employee-management', params: { id: to.params.id }, replace: true }
+      }
+      if (organization.canViewCapabilities && typeof to.name === 'string'
+        && (Object.hasOwn(adminCatalogs, to.name) || (admin && to.name === 'admin-capabilities'))) {
+        const { type, ...query } = to.query
+        const item = to.params.id ? organization.capabilities.find(capability => capability.id === to.params.id) : undefined
+        let catalog = to.name
+        if (item) catalog = catalogForType(item.type)
+        else if (catalog === 'admin-capabilities') catalog = typeof type === 'string' && type ? catalogForType(type) : 'admin-workbenches'
+        else if (catalog === 'admin-workbenches' && !to.params.id && type === '组织助理') catalog = 'admin-assistants'
+        const keepsType = catalog === 'admin-resources'
+        if (catalog !== to.name || (!keepsType && 'type' in to.query)) {
+          return { name: catalog, params: to.params, query: keepsType ? to.query : query, replace: true }
+        }
       }
       if (!admin) {
         if (organization.canVisitAdmin(String(to.name)) && !['admin-members', 'admin-departments'].includes(String(to.name))) return true
@@ -109,23 +138,7 @@ export function makeRouter(pinia: Pinia) {
       }
 
       if (to.path === '/admin') return { name: 'admin-overview', replace: true }
-      if (to.name === 'admin-legacy' && to.params.section !== 'assistants') {
-        return { name: 'admin-members', replace: true }
-      }
-      if (typeof to.name === 'string' && (to.name in adminCatalogs || ['admin-capabilities', 'admin-legacy'].includes(to.name))) {
-        const item = organization.capabilities.find(capability => capability.id === to.params.id)
-        if (item && catalogForType(item.type) !== to.name) {
-          return { ...adminCapabilityLink(item), replace: true }
-        }
-      }
-      if (to.name === 'admin-capabilities' || to.name === 'admin-legacy') {
-        const type = to.name === 'admin-legacy' ? '组织助理' : to.query.type
-        return {
-          name: typeof type === 'string' && type ? catalogForType(type) : 'admin-workbenches',
-          params: { id: to.params.id },
-          query: { ...to.query, type }, replace: true,
-        }
-      }
+      if (to.name === 'admin-legacy') return { name: 'admin-members', replace: true }
       return true
     }
     if (to.name === 'employee-directory' && 'tab' in to.query) {

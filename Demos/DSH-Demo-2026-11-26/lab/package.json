@@ -1,0 +1,41 @@
+{
+  "name": "wanwu-isolation-lab",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1"
+  },
+  "scripts": {
+    "complex-plugins": "node complex-plugins/start.mjs",
+    "test:complex-plugins": "node --test --test-concurrency=1 test/complex-plugins.test.mjs",
+    "test:superagent-activity": "node --test --test-concurrency=1 test/superagent-activity.test.mjs",
+    "test:superagent-executor": "node --test --test-concurrency=1 test/superagent-executor.test.mjs",
+    "test": "node --test --test-concurrency=1 test/*.test.mjs",
+    "test:policy": "node --test test/policy.test.mjs",
+    "test:runtime": "node --test --test-concurrency=1 test/runtime.test.mjs",
+    "test:runtime:web": "HOST_FLAVOR=web node --test --test-concurrency=1 test/runtime.test.mjs",
+    "test:trust": "node --test --test-concurrency=1 test/trust.test.mjs",
+    "test:devkit": "node --test --test-concurrency=1 test/devkit.test.mjs test/plugin-checks.test.mjs",
+    "test:v5": "V5=1 node --test --test-concurrency=1 test/tenant.test.mjs",
+    "test:v7": "V7=1 node --test --test-concurrency=1 test/capacity.test.mjs",
+    "test:v8": "V8=1 node --test --test-concurrency=1 test/egress.test.mjs",
+    "demo": "node demo/server.mjs",
+    "agent": "node agent/start.mjs",
+    "agent:down": "node agent/start.mjs down",
+    "workbench:build": "npm --prefix workbench run build",
+    "test:personal": "node --test --test-concurrency=1 test/personal-assistant.test.mjs",
+    "test:employees": "node --test --test-concurrency=1 test/employees.test.mjs",
+    "test:agent": "AGENT=1 node --test --test-concurrency=1 test/agent.test.mjs",
+    "test:plugins": "node --test --test-concurrency=1 test/plugins.test.mjs",
+    "test:identity": "node --test --test-concurrency=1 test/identity.test.mjs",
+    "devstack": "node devstack/start.mjs",
+    "deploy:up": "docker compose -f deploy/compose.yaml up -d --build",
+    "deploy:down": "docker compose -f deploy/compose.yaml down",
+    "deploy:logs": "docker compose -f deploy/compose.yaml logs -f --tail=100"
+  }
+}

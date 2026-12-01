@@ -1,6 +1,7 @@
-import { adminScenarioRunsVisible } from '@/adminCatalogs'
+import { adminCatalogs, adminScenarioRunsVisible } from '@/adminCatalogs'
 import { capabilityNodes, dependencyIssues, pluginIssues } from '@/adminDependencies'
 import { useAdminUsageStore, filterUsage } from './adminUsage'
+import { adminRunMenus } from '@/adminRunRoutes'
 import { computed } from 'vue'
 import { defineStore } from 'pinia'
 import type { OrganizationRole } from './organizationRoles'
@@ -155,7 +156,9 @@ export const useOrganizationAdminStore = defineStore('organization-admin', () =>
     ...platform.resources.filter(item => item.scope === 'organization').map(item => ({ kind: 'resource' as const, item })),
   ])
   const usage = useAdminUsageStore()
-  usage.seed(platform.users, platform.assistants.filter(item => item.scope === 'organization'), platform.workbenches.filter(item => item.status === 'active'), platform.resources.find(item => item.type === '模型' && item.scope === 'organization')?.id)
+  usage.seed(platform.users, platform.assistants.filter(item => item.scope === 'organization'),
+    platform.workbenches.filter(item => item.status === 'active'),
+    platform.resources.filter(item => item.type === '模型' && item.scope === 'organization').slice(0, 4).map(item => item.id))
   const connections = computed(() => platform.organizationConnections)
   const changes = computed(() => platform.organizationChanges)
   const roles = computed(() => platform.organizationRoles)
@@ -882,10 +885,10 @@ export const useOrganizationAdminStore = defineStore('organization-admin', () =>
     if (name === 'admin-scenario-runs' && !adminScenarioRunsVisible) return false
     if (isAdmin.value) return true
     if (name === 'admin-asset-requests') return managedDepartmentIds.value.size > 0
-    if (['admin-overview', 'admin-activity', 'admin-usage', 'admin-scenario-runs'].includes(name)) return canViewRuns.value
+    if (['admin-overview', 'admin-activity', 'admin-usage', 'admin-scenario-runs', adminRunMenus.assistant.route, adminRunMenus.workbench.route].includes(name)) return canViewRuns.value
     if (['admin-connections', 'admin-plugins'].includes(name)) return canManagePlatform.value
     if (name === 'admin-changes') return canViewRuns.value || canManagePlatform.value
-    if (['admin-workbenches', 'admin-resources', 'admin-employees'].includes(name)) return canViewCapabilities.value
+    if (Object.hasOwn(adminCatalogs, name)) return canViewCapabilities.value
     if (['admin-members', 'admin-departments'].includes(name)) return managedDepartmentIds.value.size > 0
     return false
   }

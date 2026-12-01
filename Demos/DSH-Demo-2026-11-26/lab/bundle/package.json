@@ -1,0 +1,8 @@
+{
+  "name": "wanwu-user-host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.js" },
+  "dsh": { "bundle": { "patch": "cordis.patch.yml" } }
+}

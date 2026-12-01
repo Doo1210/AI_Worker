@@ -1,0 +1,47 @@
+{
+  "name": "@wanwu/mcp",
+  "version": "0.1.0",
+  "description": "Wanwu MCP server catalog",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "UNLICENSED",
+  "author": "万悟平台",
+  "files": ["lib", "locale", "cordis.patch.yml"],
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "engines": { "dsh": ">=0.2.2-rc.1 <0.3.0" },
+  "dsh": { "manifestVersion": 1, "bundle": { "patch": "./cordis.patch.yml" } },
+  "peerDependencies": { "@deepseek-ai/cordis": "~4.1.0", "@deepseek-ai/dsh-tools": "0.2.2-rc.1" },
+  "peerDependenciesMeta": { "@deepseek-ai/cordis": { "optional": true }, "@deepseek-ai/dsh-tools": { "optional": true } },
+  "wanwu": {
+    "category": "mcp",
+    "title": { "zh": "万悟 MCP 目录", "en": "Wanwu MCP catalog" },
+    "description": { "zh": "列出本租户已启用的 MCP 服务（不返回凭据），说明当前 Host 上挂了哪些 MCP 工具来源。", "en": "List enabled MCP servers for the tenant without credentials." },
+    "publisher": { "name": "万悟平台", "type": "platform" },
+    "capabilities": {
+      "tools": [
+        {
+          "name": "wanwu_mcp_servers",
+          "access": "read",
+          "title": {
+            "zh": "列出租户已启用的 MCP 服务"
+          },
+          "scopes": [
+            "shared"
+          ]
+        }
+      ],
+      "services": {
+        "injects": [
+          "tools",
+          "wanwuEnterprise"
+        ]
+      }
+    }
+  },
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}

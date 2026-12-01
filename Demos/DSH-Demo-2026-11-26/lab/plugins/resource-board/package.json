@@ -1,0 +1,34 @@
+{
+  "name": "@wanwu/resource-board",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "files": ["lib", "locale", "cordis.patch.yml", "wanwu.client.json"],
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "engines": { "dsh": ">=0.2.2-rc.1 <0.3.0" },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": { "platform": "web", "inject": ["@deepseek-ai/dsh-client-ui-layout", "@deepseek-ai/dsh-client-ui-sidebar"] }
+  },
+  "peerDependencies": { "@deepseek-ai/dsh-client-connection": "0.2.2-rc.1" },
+  "peerDependenciesMeta": { "@deepseek-ai/dsh-client-connection": { "optional": true } },
+  "wanwu": {
+    "title": { "zh": "企业资源看板", "en": "Enterprise resource board" },
+    "description": { "zh": "按当前身份查看企业资源，支持筛选与详情预览。", "en": "Browse resources authorized for the current member." },
+    "category": "knowledge",
+    "publisher": { "name": "万悟平台", "type": "platform" },
+    "capabilities": {
+      "pages": [
+        { "id": "wanwu-resource-board", "slot": "main", "title": { "zh": "企业资源看板" } },
+        { "id": "wanwu-resource-board", "slot": "sidebar.panellist", "title": { "zh": "企业资源看板" } }
+      ],
+      "services": { "injects": ["connection", "wanwuEnterprise"] }
+    }
+  }
+}

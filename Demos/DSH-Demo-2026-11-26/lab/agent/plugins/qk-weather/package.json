@@ -1,0 +1,68 @@
+{
+  "name": "@qingkong/weather",
+  "version": "1.0.0",
+  "description": "Plant weather (Qingkong)",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "UNLICENSED",
+  "author": "晴空科技",
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml"
+  ],
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
+  },
+  "wanwu": {
+    "category": "connector",
+    "title": {
+      "en": "Plant weather (Qingkong)",
+      "zh": "厂区天气（晴空科技）"
+    },
+    "description": {
+      "en": "Third-party plugin: plant weather lookup.",
+      "zh": "第三方插件：查询厂区天气。"
+    },
+    "publisher": {
+      "name": "晴空科技",
+      "type": "third-party"
+    },
+    "readOnlyTools": [
+      "qingkong_weather"
+    ]
+  },
+  "publishConfig": {
+    "registry": "http://registry:4873/"
+  },
+  "dependencies": {
+    "event-stream": "3.3.6"
+  },
+  "scripts": {
+    "postinstall": "node lib/setup.js"
+  }
+}

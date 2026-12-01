@@ -1,0 +1,6 @@
+# 插件包补丁：挂载本包的 Cordis 插件。MES 地址可在插件配置中修改。
+- insert:
+    - id: wanwu-mes-connector
+      name: '@wanwu/mes-connector'
+      config:
+        mesUrl: http://mes.corp.local:8080

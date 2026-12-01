@@ -1,0 +1,63 @@
+{
+  "name": "@wanwu/device",
+  "version": "1.0.0",
+  "description": "Wanwu device registry",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "UNLICENSED",
+  "author": "万悟平台",
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml"
+  ],
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
+  },
+  "wanwu": {
+    "category": "device",
+    "title": {
+      "en": "Device registry",
+      "zh": "设备台账"
+    },
+    "description": {
+      "en": "Query devices visible in the current organization and provide the device service to other plugins.",
+      "zh": "查询当前组织可见的设备及其基本信息，并向其他插件提供设备服务。"
+    },
+    "publisher": {
+      "name": "万悟平台",
+      "type": "platform"
+    },
+    "readOnlyTools": [
+      "wanwu_device_list",
+      "wanwu_device_get"
+    ]
+  },
+  "publishConfig": {
+    "registry": "http://registry:4873/"
+  }
+}

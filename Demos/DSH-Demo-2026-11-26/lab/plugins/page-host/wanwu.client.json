@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "slots": [
+    {
+      "name": "main",
+      "id": "wanwu-page-host"
+    }
+  ],
+  "routes": []
+}

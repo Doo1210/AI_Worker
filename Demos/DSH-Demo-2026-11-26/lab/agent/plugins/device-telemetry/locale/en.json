@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Device telemetry",
+    "description": "Query device temperature, vibration and output with statistics. Requires the device registry service."
+  }
+}

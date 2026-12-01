@@ -1,0 +1,13 @@
+# 用户 Host 的企业插件。连接参数由网关在拉起进程时通过环境变量注入。
+- insert:
+    - id: wanwu-user-host
+      name: wanwu-user-host
+      config:
+        gatewayUrl: !!js "process.env.WANWU_GATEWAY_URL"
+        enterpriseUrl: !!js "process.env.WANWU_ENTERPRISE_URL"
+        costUrl: !!js "process.env.WANWU_COST_URL || ''"
+        hostSecret: !!js "process.env.WANWU_HOST_SECRET"
+        hostId: !!js "process.env.WANWU_HOST_ID"
+        registerTools: !!js "process.env.WANWU_REGISTER_TOOLS !== '0'"
+        readOnlyPlugins: !!js "JSON.parse(process.env.WANWU_READ_ONLY_PLUGINS || '{}')"
+        toolScopes: !!js "JSON.parse(process.env.WANWU_TOOL_SCOPES || '{}')"

@@ -1,0 +1,11 @@
+{
+  "user": { "userId": "dev-user", "tenantId": "dev-tenant", "orgId": "dev-org", "role": "editor" },
+  "routes": {
+    "GET /v1/resources": [
+      { "id": "r-1", "title": "设备巡检规范", "updatedAt": "2026-11-01T08:00:00+08:00" },
+      { "id": "r-2", "title": "交接班记录模板", "updatedAt": "2026-11-05T08:00:00+08:00" }
+    ],
+    "POST /v1/resources/:id": { "ok": true },
+    "POST /v1/resources/r-404": { "status": 404, "body": { "code": "NOT_FOUND", "message": "资源不存在" } }
+  }
+}

@@ -1,0 +1,263 @@
+# 万悟平台 Docker 部署（单容器组）：把 devstack/start.mjs 那套本机进程原样搬进 compose。
+# 服务与本机 devstack 一一对应，只是把 127.0.0.1:<随机端口> 换成「服务名 + 固定端口」：
+#
+#   gateway          边缘网关（唯一对外发布端口），同时托管工作台前端 /workbench/ 与 Host 的 /dsh/
+#   enterprise       企业服务：唯一持有签名密钥与目录，资源授权、平台治理
+#   cost             造价业务域（7201）
+#   workbench-domain 通用工作台业务域（7202）
+#   plugins          插件平台：审核、租户启用、按租户×角色的市场索引与仓库入口
+#   registry-stub    私有仓库桩（只提供 packument/搜索；交付包导出需要真实 Verdaccio）
+#   model-stub       模型协议替身（回显最后一条消息，可用于验证对话与用量链路）
+#   model-gateway    模型网关：平台唯一持模型 Key 的进程
+#
+# ⚠️ 仅开发与演示：下面所有密钥都有默认值，默认模型/仓库是替身。
+#    生产必须用 deploy/.env 覆盖（见 deploy/.env.example），至少换掉 SIGNING_KEY 与 ADMIN_KEY，
+#    并把 MODEL_UPSTREAM / MODEL_API_KEY 换成真实上游。
+#
+# 常用命令（在 lab/ 下）：
+#   docker compose -f deploy/compose.yaml build
+#   docker compose -f deploy/compose.yaml up -d
+#   docker compose -f deploy/compose.yaml ps
+#   docker compose -f deploy/compose.yaml logs -f --tail=100 gateway
+#   docker compose -f deploy/compose.yaml down          # 加 -v 连卷一起删
+# 说明文档：docs/Docker部署.md
+name: dsh-demo
+
+x-app: &app
+  # 构建上下文是 lab/（deploy 之外），忽略清单是 deploy/Dockerfile.dockerignore
+  build: { context: .., dockerfile: deploy/Dockerfile }
+  image: dsh-demo-delivery:2026-11-26
+  restart: unless-stopped
+  networks: [core]
+
+# 健康检查的公共节奏（各服务只写自己的 test）
+x-health: &health
+  interval: 5s
+  timeout: 3s
+  retries: 30
+  start_period: 10s
+
+# 模型网关的公共配置：默认实例指向模型替身；real-model profile 下的实例指向真实上游
+x-model-gateway: &model-gateway
+  <<: *app
+  command: ["node", "platform/model-gateway.js"]
+  environment: &model-gateway-env
+    BIND_HOST: 0.0.0.0
+    MODEL_GATEWAY_PORT: "7300"
+    GATEWAY_URL: http://gateway:7000
+    MODEL_AUTH_KEY: ${MODEL_AUTH_KEY:-dev-model-auth-key-change-me}
+    ADMIN_KEY: ${ADMIN_KEY:-dev-admin-key-change-me}
+
+services:
+  # ---- 企业服务 ------------------------------------------------------------
+  enterprise:
+    <<: *app
+    command: ["node", "enterprise/service.js"]
+    environment:
+      BIND_HOST: 0.0.0.0
+      ENTERPRISE_PORT: "7200"
+      # 与网关、业务域、模型替身共享的签名密钥
+      ENTERPRISE_SIGNING_KEY: ${SIGNING_KEY:-dev-signing-key-change-me}
+      ENTERPRISE_ADMIN_KEY: ${ADMIN_KEY:-dev-admin-key-change-me}
+    healthcheck:
+      <<: *health
+      # 企业服务没有 /health：用带管理密钥的 /admin/users 判活，顺带验证密钥与目录可用
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7200/admin/users',{headers:{'x-admin-key':process.env.ENTERPRISE_ADMIN_KEY}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  # ---- 造价业务域 ----------------------------------------------------------
+  cost:
+    <<: *app
+    command: ["node", "domain/cost.js"]
+    environment:
+      BIND_HOST: 0.0.0.0
+      COST_PORT: "7201"
+      ENTERPRISE_SIGNING_KEY: ${SIGNING_KEY:-dev-signing-key-change-me}
+      ENTERPRISE_URL: http://enterprise:7200
+      ENTERPRISE_ADMIN_KEY: ${ADMIN_KEY:-dev-admin-key-change-me}
+      # 落盘卷：项目、楼栋、五类台账与附件
+      COST_DATA: /data
+    volumes: ["cost-data:/data"]
+    depends_on:
+      enterprise: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      # 业务接口都要凭证，这里只判 TCP/HTTP 可达（任何响应即视为进程已监听）
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7201/').then(()=>process.exit(0)).catch(()=>process.exit(1))"]
+
+  # ---- 通用工作台业务域 ----------------------------------------------------
+  workbench-domain:
+    <<: *app
+    command: ["node", "domain/workbench.js"]
+    environment:
+      BIND_HOST: 0.0.0.0
+      WORKBENCH_PORT: "7202"
+      ENTERPRISE_SIGNING_KEY: ${SIGNING_KEY:-dev-signing-key-change-me}
+      ENTERPRISE_URL: http://enterprise:7200
+      WORKBENCH_DATA: /data
+    volumes: ["workbench-data:/data"]
+    depends_on:
+      enterprise: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7202/').then(()=>process.exit(0)).catch(()=>process.exit(1))"]
+
+  # ---- 私有仓库（默认：桩） -------------------------------------------------
+  registry-stub:
+    <<: *app
+    # 桩只监听 127.0.0.1，容器里用预加载把监听地址抬到 0.0.0.0（见 deploy/container-bind.mjs）
+    command: ["node", "--import", "./deploy/container-bind.mjs", "devstack/registry-stub.mjs"]
+    environment:
+      STUB_PORT: "7410"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7410/-/v1/search').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  # ---- 插件平台 ------------------------------------------------------------
+  plugins:
+    <<: *app
+    command: ["node", "platform/plugins.js"]
+    environment:
+      BIND_HOST: 0.0.0.0
+      PLUGINS_PORT: "7400"
+      # 真实 Verdaccio 时覆盖成 http://registry:4873（见 verdaccio profile）
+      REGISTRY_URL: ${REGISTRY_URL:-http://registry-stub:7410}
+      # 租户 Host 在网关容器内，按服务名访问本服务（不是浏览器地址）
+      PUBLIC_URL: http://plugins:7400
+      PLATFORM_KEY: ${PLATFORM_KEY:-dev-platform-key-change-me}
+      REGISTRY_KEY: ${REGISTRY_KEY:-dev-registry-key-change-me}
+      PLUGIN_SCOPES: "@wanwu/,@qingkong/"
+      # 可选：已知问题依赖清单（镜像内不带 agent/ 目录，需要时挂载）
+      # ADVISORIES_FILE: /app/agent/registry/advisories.json
+    depends_on:
+      registry-stub: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7400/api/settings',{headers:{'x-platform-key':process.env.PLATFORM_KEY}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  # ---- 模型替身（默认） ----------------------------------------------------
+  model-stub:
+    <<: *app
+    command: ["node", "--import", "./deploy/container-bind.mjs", "devstack/model-stub.mjs"]
+    environment:
+      STUB_PORT: "7310"
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7310/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  # ---- 模型网关（默认：上游为替身） -----------------------------------------
+  model-gateway:
+    <<: *model-gateway
+    environment:
+      <<: *model-gateway-env
+      MODEL_UPSTREAM: ${MODEL_UPSTREAM:-http://model-stub:7310}
+      MODEL_API_KEY: ${MODEL_API_KEY:-dev-stub-model-key}
+      # 接 Magpie 之类的兼容服务时用（去掉 /anthropic 前缀、替换模型名）
+      # MODEL_STRIP_PREFIX: /anthropic
+      # MODEL_ALIAS_MODEL: home-m4/auto/deepseek-v4.1-flash
+    depends_on:
+      model-stub: { condition: service_healthy }
+      # 只在请求时向网关核验 Host 模型凭证，启动顺序上不必等它健康
+      gateway: { condition: service_started }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7300/config',{headers:{'x-admin-key':process.env.ADMIN_KEY}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  # ---- 边缘网关（唯一对外端口，Host 也在这里本地拉起） ----------------------
+  gateway:
+    <<: *app
+    command: ["node", "gateway/gateway.js"]
+    environment:
+      BIND_HOST: 0.0.0.0
+      GATEWAY_PORT: "7000"
+      # Host 回连网关的地址（Host 是同容器内的子进程，用服务名同样可达）
+      GATEWAY_INTERNAL_URL: http://gateway:7000
+      GATEWAY_SIGNING_KEY: ${SIGNING_KEY:-dev-signing-key-change-me}
+      ENTERPRISE_URL: http://enterprise:7200
+      ENTERPRISE_ADMIN_KEY: ${ADMIN_KEY:-dev-admin-key-change-me}
+      COST_URL: http://cost:7201
+      WORKBENCH_URL: http://workbench-domain:7202
+      MODEL_GATEWAY_URL: http://model-gateway:7300
+      MODEL_AUTH_KEY: ${MODEL_AUTH_KEY:-dev-model-auth-key-change-me}
+      MODEL_ADMIN_KEY: ${ADMIN_KEY:-dev-admin-key-change-me}
+      PLUGINS_URL: http://plugins:7400
+      PLATFORM_KEY: ${PLATFORM_KEY:-dev-platform-key-change-me}
+      REGISTRY_KEY: ${REGISTRY_KEY:-dev-registry-key-change-me}
+      # 浏览器访问地址；换了发布端口要同步改，否则 /dsh/ 与 SSO 回调地址不对
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:7000}
+      # 门户页留空：根路径直接跳工作台
+      PORTAL_FILE: ""
+      # 各用户 DSH_HOME 与 Host 数据（持久化卷）
+      LAB_HOME: /data
+      HOST_FLAVOR: ${HOST_FLAVOR:-web}
+    volumes:
+      # 网关按 `${LAB_HOME}-xxx` 派生三个同级目录存员工交办/自主任务/场景任务的状态，
+      # 所以除 /data 外这三处也要各自挂卷，否则重建容器就丢。
+      - gateway-data:/data
+      - gateway-employee-data:/data-employee-work
+      - gateway-automation-data:/data-automation
+      - gateway-scenario-data:/data-scenario
+    # 只发布网关一个端口。绑 127.0.0.1 是本机开发用法（与 v5/agent compose 一致），
+    # 也避开 macOS 上 AirPlay 接收器经常占着 *:7000 的问题；要让局域网访问改成 "7000:7000"。
+    ports: ["127.0.0.1:${GATEWAY_PUBLISH:-7000}:7000"]
+    depends_on:
+      enterprise: { condition: service_healthy }
+      cost: { condition: service_healthy }
+      workbench-domain: { condition: service_healthy }
+      plugins: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      # 前端产物由网关托管：200 说明静态文件与网关本身都正常
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7000/workbench/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  # ==== 可选 profile ========================================================
+  # 用法：docker compose -f deploy/compose.yaml --profile <名字> up -d
+  #
+  # real-model：用真实模型上游，而不是模型替身。
+  #   .env 里提供 MODEL_UPSTREAM / MODEL_API_KEY，并把 MODEL_GATEWAY_URL 指向本服务：
+  #     MODEL_GATEWAY_URL=http://model-gateway-real:7300
+  #   只有一个网关持模型 Key；默认的 model-gateway 仍会起来但不参与链路。
+  #   （只换上游而不换实例时，更省事的做法是直接在 .env 覆盖 MODEL_UPSTREAM / MODEL_API_KEY。）
+  model-gateway-real:
+    <<: *model-gateway
+    profiles: ["real-model"]
+    environment:
+      <<: *model-gateway-env
+      MODEL_UPSTREAM: ${MODEL_UPSTREAM:-https://api.deepseek.com}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
+    depends_on:
+      gateway: { condition: service_started }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7300/config',{headers:{'x-admin-key':process.env.ADMIN_KEY}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  # verdaccio：真实私有仓库，替代 registry-stub。
+  #   .env 里设 REGISTRY_URL=http://registry:4873，并先往里发布插件包（见 docs/Docker部署.md）。
+  registry:
+    profiles: ["verdaccio"]
+    image: verdaccio/verdaccio:6.1.6
+    restart: unless-stopped
+    networks: [core]
+    volumes:
+      - ../agent/registry:/verdaccio/conf:ro
+      - registry-data:/verdaccio/storage
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4873/-/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+networks:
+  # 一张网络：所有服务都只在内部互通，只有 gateway 发布端口
+  core: {}
+
+volumes:
+  # 网关：LAB_HOME（各用户 DSH_HOME、个人/员工数据、Host 工作区）
+  gateway-data:
+  # 网关派生的三个同级目录：员工交办、自主任务、场景任务的状态
+  gateway-employee-data:
+  gateway-automation-data:
+  gateway-scenario-data:
+  # 造价业务域：项目、楼栋、五类台账
+  cost-data:
+  # 通用工作台业务域：记录与附件
+  workbench-data:
+  # 仅 verdaccio profile 使用
+  registry-data:

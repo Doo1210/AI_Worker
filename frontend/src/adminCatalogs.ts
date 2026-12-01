@@ -10,8 +10,12 @@ interface AdminCatalog {
 
 export const adminCatalogs = {
   'admin-workbenches': {
-    title: '工作台与助理',
-    types: ['工作台', '组织助理'],
+    title: '工作台',
+    types: ['工作台'],
+  },
+  'admin-assistants': {
+    title: '助理',
+    types: ['组织助理'],
   },
   'admin-employees': {
     title: 'AI 员工',
@@ -26,7 +30,8 @@ export const adminCatalogs = {
 export type AdminCatalogName = keyof typeof adminCatalogs
 
 export function catalogForType(type: unknown): AdminCatalogName {
-  if (type === '工作台' || type === '组织助理') return 'admin-workbenches'
+  if (type === '工作台') return 'admin-workbenches'
+  if (type === '组织助理') return 'admin-assistants'
   if (type === 'AI 员工' || type === '数字员工') return 'admin-employees'
   return 'admin-resources'
 }

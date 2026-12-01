@@ -1,0 +1,63 @@
+{
+  "name": "@wanwu/skill",
+  "version": "0.1.0",
+  "description": "Wanwu skill catalog",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "UNLICENSED",
+  "author": "万悟平台",
+  "files": ["lib", "locale", "cordis.patch.yml"],
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "engines": { "dsh": ">=0.2.2-rc.1 <0.3.0" },
+  "dsh": { "manifestVersion": 1, "bundle": { "patch": "./cordis.patch.yml" } },
+  "peerDependencies": { "@deepseek-ai/cordis": "~4.1.0", "@deepseek-ai/dsh-tools": "0.2.2-rc.1" },
+  "peerDependenciesMeta": { "@deepseek-ai/cordis": { "optional": true }, "@deepseek-ai/dsh-tools": { "optional": true } },
+  "wanwu": {
+    "category": "skill",
+    "title": { "zh": "万悟 Skill 目录", "en": "Wanwu skill catalog" },
+    "description": { "zh": "列出并在需要时读取万悟 Skill 的说明文本；可见性由万悟按当前用户与组织判定。", "en": "List Wanwu skills and read their instructions." },
+    "publisher": { "name": "万悟平台", "type": "platform" },
+    "capabilities": {
+      "tools": [
+        {
+          "name": "wanwu_skill_list",
+          "access": "read",
+          "title": {
+            "zh": "列出可见 Skill"
+          },
+          "scopes": [
+            "shared"
+          ]
+        },
+        {
+          "name": "wanwu_skill_read",
+          "access": "read",
+          "title": {
+            "zh": "读取 Skill 说明"
+          },
+          "scopes": [
+            "shared"
+          ]
+        }
+      ],
+      "services": {
+        "injects": [
+          "tools",
+          "wanwuEnterprise"
+        ]
+      },
+      "requires": {
+        "connections": [
+          "wanwu"
+        ]
+      }
+    },
+    "upstream": "wanwu"
+  },
+  "scripts": { "test": "node --test test/*.test.mjs" }
+}

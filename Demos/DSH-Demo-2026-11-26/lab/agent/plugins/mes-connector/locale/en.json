@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MES connector",
+    "description": "Read production work orders from the customer MES through the tenant egress proxy."
+  }
+}

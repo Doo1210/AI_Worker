@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="700" viewBox="0 0 1280 700" role="img" aria-labelledby="title description">
+  <title id="title">AI 中台产品全景</title>
+  <desc id="description">个人工作提效包含助理插件、业务工作台插件和系统嵌入插件。组织 AI 员工插件接受交办或规则触发，调用服务或操作浏览器，交付结果或转人工。四种插件共用平台运行底座，底座内并列设置 DeepSeek Harness 执行引擎与企业平台服务。</desc>
+  <style>
+    text { font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; }
+    .title { fill: #182c41; font-size: 38px; font-weight: 700; }
+    .group-title { fill: #182c41; font-size: 28px; font-weight: 700; }
+    .group-summary { fill: #405c74; font-size: 20px; }
+    .plugin-title { fill: #182c41; font-size: 23px; font-weight: 700; }
+    .plugin-summary { fill: #40576d; font-size: 19px; }
+    .foundation-title { fill: #fff; font-size: 30px; font-weight: 700; }
+    .module-title { fill: #fff; font-size: 24px; font-weight: 700; }
+    .module-summary { fill: #e3eef7; font-size: 19px; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#58728c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect width="1280" height="700" fill="#fff"/>
+  <text x="48" y="76" class="title">AI 中台产品全景</text>
+
+  <g aria-label="个人工作提效">
+    <rect x="48" y="112" width="784" height="266" rx="20" fill="#f0f5fc" stroke="#ccdcee" stroke-width="2"/>
+    <text x="72" y="160" class="group-title">个人工作提效</text>
+    <text x="72" y="195" class="group-summary">员工发起工作、使用 AI 辅助并确认结果</text>
+
+    <rect x="72" y="218" width="232" height="138" rx="12" fill="#fff" stroke="#ccdcee"/>
+    <text x="92" y="255" class="plugin-title">助理插件</text>
+    <text x="92" y="293" class="plugin-summary">在会话中辅助办理</text>
+    <text x="92" y="321" class="plugin-summary">核对资料、生成产物</text>
+
+    <rect x="320" y="218" width="232" height="138" rx="12" fill="#fff" stroke="#ccdcee"/>
+    <text x="340" y="255" class="plugin-title">业务工作台插件</text>
+    <text x="340" y="293" class="plugin-summary">在平台内办理专业业务</text>
+    <text x="340" y="321" class="plugin-summary">助理结合当前对象辅助</text>
+
+    <rect x="568" y="218" width="240" height="138" rx="12" fill="#fff" stroke="#ccdcee"/>
+    <text x="588" y="255" class="plugin-title">系统嵌入插件</text>
+    <text x="588" y="293" class="plugin-summary">在已有系统中使用助理</text>
+    <text x="588" y="321" class="plugin-summary">继续在原系统办理业务</text>
+  </g>
+
+  <g aria-label="组织协作提效">
+    <rect x="852" y="112" width="380" height="266" rx="20" fill="#edf6f3" stroke="#c9e0d9" stroke-width="2"/>
+    <text x="876" y="160" class="group-title">组织协作提效</text>
+    <text x="876" y="195" class="group-summary">AI 员工按职责承担一段业务流程</text>
+
+    <rect x="876" y="218" width="332" height="138" rx="12" fill="#fff" stroke="#c9e0d9"/>
+    <text x="896" y="255" class="plugin-title">组织 AI 员工插件</text>
+    <g aria-hidden="true">
+      <path d="M 900 280 V 332" stroke="#8ab4a8" stroke-width="2"/>
+      <circle cx="900" cy="280" r="4" fill="#508173"/>
+      <circle cx="900" cy="306" r="4" fill="#508173"/>
+      <circle cx="900" cy="332" r="4" fill="#508173"/>
+    </g>
+    <text x="916" y="286" class="plugin-summary">交办或规则触发</text>
+    <text x="916" y="312" class="plugin-summary">调用服务或操作浏览器</text>
+    <text x="916" y="338" class="plugin-summary">交付结果或转人工</text>
+  </g>
+
+  <g fill="none" stroke="#58728c" stroke-width="2.5" stroke-linecap="round" marker-end="url(#arrow)" aria-hidden="true">
+    <path d="M 188 356 V 430"/>
+    <path d="M 436 356 V 430"/>
+    <path d="M 688 356 V 430"/>
+    <path d="M 1042 356 V 430"/>
+  </g>
+
+  <g aria-label="平台运行底座">
+    <rect x="48" y="436" width="1184" height="216" rx="20" fill="#19324a"/>
+    <text x="76" y="483" class="foundation-title">共用平台运行底座</text>
+
+    <g aria-label="DeepSeek Harness 执行引擎">
+      <rect x="76" y="507" width="556" height="118" rx="12" fill="#294861"/>
+      <text x="96" y="543" class="module-title">DeepSeek Harness 执行引擎</text>
+      <text x="96" y="574" class="module-summary">会话与模型调用 · 工具调用</text>
+      <text x="96" y="601" class="module-summary">插件加载 · 工作目录与执行环境</text>
+    </g>
+
+    <g aria-label="企业平台服务">
+      <rect x="648" y="507" width="556" height="118" rx="12" fill="#294861"/>
+      <text x="668" y="543" class="module-title">企业平台服务</text>
+      <text x="668" y="574" class="module-summary">组织与权限 · 资源与系统连接</text>
+      <text x="668" y="601" class="module-summary">插件授权与版本管理 · 运行监管</text>
+    </g>
+  </g>
+</svg>

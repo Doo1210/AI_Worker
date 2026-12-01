@@ -6,6 +6,10 @@ import { usePlatformStore } from '@/stores/platform'
 import { capabilityResponsibilities, useOrganizationAdminStore } from '@/stores/organizationAdmin'
 import { useAdminRuntimeStore } from '@/stores/adminRuntime'
 import { useAdminOverviewStore } from '@/stores/adminOverview'
+import { hasMeasuredUsage, isWorkbenchAccess, meteringState, useAdminUsageStore, type AdminUsageRecord } from '@/stores/adminUsage'
+import { adminRunMenus, runKinds } from '@/adminRunRoutes'
+import { adminCapabilityLink } from '@/adminCatalogs'
+import { assistantCatalogSampleIds } from '@/stores/assistantCatalogSample'
 import { capabilityNodes, dependencyIssues } from '@/adminDependencies'
 import { useAssetAccessStore } from '@/stores/assetAccess'
 import { makeAssetDiscoverySamples } from '@/stores/assetDiscoverySample'
@@ -20,6 +24,21 @@ const runtime = useAdminRuntimeStore()
 const overview = useAdminOverviewStore()
 const modelConnection = 'connection-model-deepseek'
 const get = (id: string) => admin.capabilities.find(item => item.id === id)!
+
+assert.equal(adminCapabilityLink(get('assistant-org-et-design')).name, 'admin-assistants')
+assert.equal(adminCapabilityLink(get(AO_WORKBENCH_ID)).name, 'admin-workbenches')
+const sampleAssistants = admin.capabilities.filter(item => assistantCatalogSampleIds.has(item.id))
+assert.equal(sampleAssistants.length, 12)
+assert(sampleAssistants.every(item => item.type === '组织助理'))
+assert(sampleAssistants.some(item => item.enabled && item.ready && item.memberIds.length))
+assert(sampleAssistants.some(item => item.enabled && !item.ready && item.issues.some(issue => issue.includes('待检测'))))
+assert(sampleAssistants.some(item => !item.enabled && item.availableVersions.length))
+assert(sampleAssistants.some(item => !item.availableVersions.length))
+assert.equal(get('sample-assistant-project-delivery').pairedId, 'demo-workbench-delivery-checklist')
+assert.equal(get('demo-workbench-ticket-review').pairedId, 'sample-assistant-service-review')
+const catalogRuns = runtime.records.filter(item => item.id.startsWith('run-catalog-'))
+assert.equal(catalogRuns.length, 94)
+assert(catalogRuns.every(item => get(item.targetId).memberIds.includes(item.userId)))
 
 assert(admin.testConnection(modelConnection, true))
 assert(!get('assistant-org-documents').ready, 'A failed model connection must invalidate its assistant dependents')
@@ -77,12 +96,16 @@ assert(admin.assignRoles(['zhou'], ['role-operator'], options))
 platform.setCurrentUser('zhou')
 assert(admin.canViewRuns && !admin.canManagePlatform && !admin.isAdmin)
 assert(admin.canVisitAdmin('admin-activity') && !admin.canVisitAdmin('admin-roles') && !admin.canVisitAdmin('admin-connections'))
+assert(runKinds.every(kind => admin.canVisitAdmin(adminRunMenus[kind].route)))
+assert(admin.canVisitAdmin('admin-assistants') && admin.canVisitAdmin('admin-workbenches'))
 assert(!admin.testConnection(modelConnection) && !admin.setCapabilityEnabled('assistant-org-documents', false))
 assert(!admin.saveRole({ name: 'unauthorized', description: '', kind: 'business', capabilityIds: [] }))
 platform.setCurrentUser('lin')
 assert(admin.assignRoles(['zhou'], ['role-platform-operator'], options))
 platform.setCurrentUser('zhou')
 assert(admin.canManagePlatform && !admin.canViewRuns)
+assert(admin.canVisitAdmin('admin-assistants') && admin.canVisitAdmin('admin-workbenches'))
+assert(runKinds.every(kind => !admin.canVisitAdmin(adminRunMenus[kind].route)) && runtime.records.length === 0)
 assert(admin.canVisitAdmin('admin-plugins') && !admin.canVisitAdmin('admin-members'))
 assert(!admin.setMembersCapabilities([{ memberId: 'song', capabilityIds: [] }]))
 assert(!admin.visibleChanges.some(item => ['member', 'role'].includes(item.targetType ?? '')))
@@ -139,6 +162,22 @@ const scoped = runtime.inScope({ period: '7d' })
 assert.equal(Number(snapshot.metrics.find(item => item.id === 'assistant')!.value.replaceAll(',', '')), scoped.filter(item => item.kind === 'assistant').length)
 assert.equal(Number(snapshot.metrics.find(item => item.id === 'workbench')!.value.replaceAll(',', '')), scoped.filter(item => item.kind === 'workbench').length)
 assert.equal(snapshot.runs.length, scoped.length, 'Overview and run details must use the same ledger')
+assert.equal(runtime.records.filter(item => item.id.startsWith('run-v2-')).length, 900)
+assert.equal(new Set(scoped.map(item => item.id)).size, scoped.length)
+const workbenchActivity = runtime.inScope({ period: '7d', kind: 'workbench' })
+const accesses = runtime.inScope({ period: '7d', kind: 'workbench', operation: 'access' })
+const operations = runtime.inScope({ period: '7d', kind: 'workbench', operation: 'operation' })
+assert(accesses.length > 20 && operations.length > 20)
+assert.equal(accesses.length + operations.length, workbenchActivity.length)
+assert(accesses.every(item => meteringState(item) === 'not-called'))
+const measured = runtime.inScope({ period: '7d', metering: 'measured' })
+assert(measured.every(item => hasMeasuredUsage(item) && !isWorkbenchAccess(item)))
+for (const model of new Set(measured.map(item => item.modelId))) {
+  const sameModel = { period: '7d', metering: 'measured', model }
+  assert.equal(runKinds.reduce((total, kind) => total + runtime.inScope({ ...sameModel, kind }).length, 0),
+    runtime.inScope(sameModel).length, 'Model drilldowns partition a single count by run kind')
+}
+assert.equal(runtime.totals(scoped).unpriced, scoped.filter(item => meteringState(item) === 'unpriced').length)
 assert(dependencyIssues('a', [{ id: 'a', name: 'A', enabled: true, dependencies: ['b'] }, { id: 'b', name: 'B', enabled: true, dependencies: ['a'] }], [], []).some(item => item.includes('循环依赖')))
 assert(capabilityNodes(platform).length > 0)
 const resourceName = get('skill-summary').name
@@ -478,4 +517,44 @@ await nextTick()
 setActivePinia(createPinia())
 assert.equal(usePlatformStore().assetAccessRequests.filter(request => request.id === sampleApproval.id).length, 1)
 assert.equal(usePlatformStore().assetAccessRequests.find(request => request.id === sampleApproval.id)?.status, 'approved')
-console.log('Admin regression checks passed: dependency recovery, plugin lifecycle, credential isolation, role boundaries, workbench settings, versions, saved-data migration, unified usage, and asset approvals.')
+
+const usageKey = 'ai-worker-admin-usage-v1'
+const legacyRun: AdminUsageRecord = { id: 'legacy-runtime-access', userId: 'lin', targetId: AO_WORKBENCH_ID,
+  kind: 'workbench', operation: '打开工作台', status: '成功', at: Date.now() - 1000,
+  priced: false, inputTokens: 0, outputTokens: 0, source: '原型操作' }
+storage.set(usageKey, JSON.stringify({ initialized: true, records: [legacyRun] }))
+setActivePinia(createPinia())
+useOrganizationAdminStore()
+const migratedRuns = useAdminUsageStore().records
+assert.equal(migratedRuns.filter(item => item.id.startsWith('run-v2-')).length, 900)
+assert.deepEqual(migratedRuns.find(item => item.id === legacyRun.id), legacyRun)
+await nextTick()
+setActivePinia(createPinia())
+useOrganizationAdminStore()
+assert.equal(JSON.stringify(useAdminUsageStore().records), JSON.stringify(migratedRuns), 'Seeded records preserve IDs and times across reloads')
+
+const platformKey = 'ai-worker-platform-prototype-v2'
+const beforeAssistantCatalog = JSON.parse(storage.get(platformKey)!)
+delete beforeAssistantCatalog.assistantCatalogSampleVersion
+beforeAssistantCatalog.assistants = beforeAssistantCatalog.assistants.filter((item: { id: string }) => !assistantCatalogSampleIds.has(item.id))
+const savedAssistant = beforeAssistantCatalog.assistants.find((item: { id: string }) => item.id === 'assistant-org-documents')
+savedAssistant.name = '保留已有助理名称'
+beforeAssistantCatalog.workbenches.find((item: { id: string }) => item.id === 'demo-workbench-delivery-checklist').pairedAssistantId = null
+storage.set(platformKey, JSON.stringify(beforeAssistantCatalog))
+storage.set(usageKey, JSON.stringify({ version: 2, records: [legacyRun] }))
+setActivePinia(createPinia())
+const upgradedPlatform = usePlatformStore()
+const upgradedAdmin = useOrganizationAdminStore()
+assert.equal(upgradedPlatform.assistants.find(item => item.id === savedAssistant.id)?.name, '保留已有助理名称')
+assert.equal(upgradedAdmin.capabilities.find(item => item.id === 'demo-workbench-delivery-checklist')?.pairedId, undefined)
+assert.equal(upgradedPlatform.assistants.filter(item => assistantCatalogSampleIds.has(item.id)).length, 12)
+assert.deepEqual(upgradedAdmin.grantSources('lin', 'sample-assistant-project-delivery'), ['直接分配'])
+assert.deepEqual(useAdminUsageStore().records.find(item => item.id === legacyRun.id), legacyRun)
+assert.equal(useAdminUsageStore().records.filter(item => item.id.startsWith('run-v2-')).length, 0)
+const upgradedCount = useAdminUsageStore().records.length
+await nextTick()
+setActivePinia(createPinia())
+useOrganizationAdminStore()
+assert.equal(useAdminUsageStore().records.length, upgradedCount)
+assert.equal(usePlatformStore().assistants.filter(item => assistantCatalogSampleIds.has(item.id)).length, 12)
+console.log('Admin regression checks passed: dependency recovery, plugin lifecycle, credential isolation, role boundaries, workbench settings, versions, saved-data migration, assistant catalog samples, split run scopes and metering, and asset approvals.')

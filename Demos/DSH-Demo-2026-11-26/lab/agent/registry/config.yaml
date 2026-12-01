@@ -1,0 +1,14 @@
+# 插件私有仓库（Verdaccio）。只存平台与第三方发布方的插件包（@wanwu/*、@qingkong/*），不代理公共仓库（离线可用）；
+# 发布只在平台内部网络进行，分发一律经插件平台的按租户×角色仓库入口。
+storage: /verdaccio/storage/data
+uplinks: {}
+packages:
+  '@wanwu/*':
+    access: $all
+    publish: $anonymous
+    unpublish: $anonymous
+  '@qingkong/*':
+    access: $all
+    publish: $anonymous
+    unpublish: $anonymous
+log: { type: stdout, format: pretty, level: warn }

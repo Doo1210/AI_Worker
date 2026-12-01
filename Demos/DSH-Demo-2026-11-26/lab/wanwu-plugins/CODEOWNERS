@@ -1,0 +1,11 @@
+# 每个插件一个负责人（组）。原型中的负责人均为待定，按"插件清单与迁移计划"指派后填写。
+packages/kb/          @待定-知识库
+packages/workflow/    @待定-工作流
+packages/assistant/   @待定-智能体
+packages/des-expert/  @待定-DES
+packages/cost/        @待定-造价工作台
+packages/mcp/         @待定-MCP
+packages/skill/       @待定-Skill
+packages/idsrc-ldap/  @待定-身份对接
+packages/idsrc-oidc/  @待定-身份对接
+scripts/              @待定-平台

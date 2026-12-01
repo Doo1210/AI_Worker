@@ -1,0 +1,17 @@
+# 开发用 Host：模拟企业服务（wanwuEnterprise）＋控制口，另挂 Cordis 运行时检查（供 `wanwu-plugin inspect` 与 AI 查询真实 API）。
+# 参数由 devkit 拉起进程时经环境变量注入。
+- insert:
+    - id: cordis-host-runner
+      name: '@deepseek-ai/dsh-cordis-host-runner'
+    - id: cordis-inspect-providers
+      name: '@deepseek-ai/dsh-tool-cordis/host'
+    - id: wanwu-dev-host
+      name: wanwu-dev-host
+      config:
+        fixtures: !!js "process.env.WANWU_DEV_FIXTURES"
+        plugins: !!js "process.env.WANWU_DEV_PLUGINS"
+        token: !!js "process.env.WANWU_DEV_TOKEN"
+        # 平台模式（wanwu-dev.json 中 platform: true）：本机企业服务地址、签名密钥、默认身份
+        enterpriseUrl: !!js "process.env.WANWU_DEV_ENTERPRISE_URL"
+        signingKey: !!js "process.env.WANWU_DEV_SIGNING_KEY"
+        identity: !!js "process.env.WANWU_DEV_IDENTITY"

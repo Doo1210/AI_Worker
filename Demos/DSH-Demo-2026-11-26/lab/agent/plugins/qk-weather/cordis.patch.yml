@@ -1,0 +1,3 @@
+- insert:
+    - id: qingkong-weather
+      name: '@qingkong/weather'

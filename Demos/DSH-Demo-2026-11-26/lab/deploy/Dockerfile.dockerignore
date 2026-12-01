@@ -1,0 +1,24 @@
+# 只作用于 deploy/Dockerfile（BuildKit 的 Dockerfile 专属忽略清单），
+# 不影响 agent/、v5/ 等沿用 lab/.dockerignore 的构建。
+# 依赖在镜像内重新安装，源码按显式目录 COPY，所以这里把大目录与无关目录都排除掉。
+node_modules
+**/node_modules
+# 前端产物在构建阶段现编，排除宿主机上的旧 dist，避免掩盖构建失败
+workbench/dist
+# 测试、样例与归档数据不进镜像
+artifacts
+.home
+docs
+*.log
+.git
+**/.git
+v5/.state
+test
+agent
+demo
+complex-plugins
+plugins
+superagent
+mcp
+wanwu-plugins
+# pnpm-lock.yaml 必须保留，不要加到忽略清单

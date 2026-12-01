@@ -1,0 +1,62 @@
+{
+  "name": "@wanwu/mes-connector",
+  "version": "1.0.0",
+  "description": "Wanwu MES connector",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "UNLICENSED",
+  "author": "万悟平台",
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml"
+  ],
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
+  },
+  "wanwu": {
+    "category": "connector",
+    "title": {
+      "en": "MES connector",
+      "zh": "MES 工单连接器"
+    },
+    "description": {
+      "en": "Read production work orders from the customer MES through the tenant egress proxy.",
+      "zh": "经租户出口代理读取客户内网 MES 系统的生产工单。需要租户管理员在内网白名单中放行 MES 地址。"
+    },
+    "publisher": {
+      "name": "万悟平台",
+      "type": "platform"
+    },
+    "readOnlyTools": [
+      "wanwu_mes_work_orders"
+    ]
+  },
+  "publishConfig": {
+    "registry": "http://registry:4873/"
+  }
+}

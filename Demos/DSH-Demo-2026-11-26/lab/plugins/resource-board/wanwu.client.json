@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "slots": [
+    { "name": "main", "id": "wanwu-resource-board" },
+    { "name": "sidebar.panellist", "id": "wanwu-resource-board" }
+  ],
+  "routes": []
+}

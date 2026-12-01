@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageHeader from '@/components/PageHeader.vue'
+import { isAdminRunLocation } from '@/adminRunRoutes'
 import { useAdminListQuery } from '@/adminListQuery'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -67,7 +68,7 @@ const directCounts = computed(() => {
 
 const affectedCapabilities = computed(() => selected.value ? admin.affectedByConnection(selected.value.id) : [])
 
-const returnTo = computed(() => typeof route.query.returnTo === 'string' && /^\/admin\/(overview|activity|usage)(?:\?|$)/.test(route.query.returnTo) ? route.query.returnTo : '/admin/overview')
+const returnTo = computed(() => isAdminRunLocation(route.query.returnTo) || typeof route.query.returnTo === 'string' && /^\/admin\/(overview|usage)(?:\?|$)/.test(route.query.returnTo) ? route.query.returnTo : '/admin/overview')
 watch(() => draft.value.credentialMode, () => { draft.value.credentialValue = '' })
 watch(editorOpen, open => { if (!open) draft.value.credentialValue = '' })
 

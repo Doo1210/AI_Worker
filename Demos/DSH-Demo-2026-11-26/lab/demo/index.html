@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>万悟隔离演示</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --line: #e3e6eb; --text: #1d2330; --muted: #677085; --soft: #f0f2f5;
+  --accent: #2f5bd3; --accent-soft: #e8eefc; --ok: #1f8a4c; --ok-soft: #e4f4ea; --bad: #c2362f; --bad-soft: #fbe8e6;
+  --warn: #a86400; --warn-soft: #fbf0dc; --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14171c; --panel: #1c2027; --line: #2c323c; --text: #e6e9ef; --muted: #98a1b3; --soft: #232831;
+    --accent: #7ea0ff; --accent-soft: #1f2a44; --ok: #5fcf8e; --ok-soft: #173326; --bad: #ff8a80; --bad-soft: #3a1f1d;
+    --warn: #f0b45a; --warn-soft: #372a14;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+header { padding: 18px 24px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { margin: 0; font-size: 18px; }
+header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.layout { display: grid; grid-template-columns: 300px 1fr; gap: 16px; padding: 16px 24px 40px; align-items: start; }
+@media (max-width: 960px) { .layout { grid-template-columns: 1fr; padding: 12px 16px; } aside { position: static !important; } }
+aside { position: sticky; top: 12px; display: grid; gap: 10px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.panel h2 { margin: 0 0 8px; font-size: 14px; }
+.panel h3 { margin: 12px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.box { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-top: 8px; background: var(--soft); }
+.box .title { display: flex; justify-content: space-between; font-weight: 600; font-size: 13px; }
+.box .meta { color: var(--muted); font-size: 12px; }
+.host { display: flex; justify-content: space-between; font-size: 12px; padding: 2px 0; font-family: var(--mono); }
+.bar { height: 6px; background: var(--line); border-radius: 3px; margin: 6px 0 4px; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--accent); }
+nav.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
+nav.tabs button { border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 7px 14px; border-radius: 8px; cursor: pointer; font: inherit; }
+nav.tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.hint { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+.hint ol { margin: 4px 0 0; padding-left: 20px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card.off { opacity: .92; }
+.card-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.card-head b { font-size: 15px; }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.chip { font-size: 11px; padding: 1px 7px; border-radius: 10px; background: var(--soft); color: var(--muted); border: 1px solid var(--line); white-space: nowrap; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.chip.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.chip.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.chip.accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+button.btn { border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 4px 10px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13px; }
+button.btn:hover { border-color: var(--accent); }
+button.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.btn.danger { color: var(--bad); }
+button.btn:disabled { opacity: .5; cursor: progress; }
+select, input[type=text], input[type=number] { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); min-width: 0; }
+.hostline { font-size: 12px; color: var(--muted); font-family: var(--mono); word-break: break-all; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+td.mono, .mono { font-family: var(--mono); font-size: 12px; }
+.res td { padding: 4px 4px; }
+.result { font-family: var(--mono); font-size: 12px; background: var(--soft); border-radius: 6px; padding: 6px 8px; white-space: pre-wrap; word-break: break-all; max-height: 180px; overflow: auto; }
+.result.ok { border-left: 3px solid var(--ok); }
+.result.bad { border-left: 3px solid var(--bad); }
+.tamper { color: var(--bad); font-weight: 600; }
+.scroll { overflow-x: auto; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 1200px) { .two { grid-template-columns: 1fr; } }
+.check { display: grid; grid-template-columns: 22px 1fr; gap: 4px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.check:last-child { border-bottom: 0; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>万悟模块化企业平台 · 隔离验证演示</h1>
+  <p>页面上的每个结果都来自真实运行的进程：网关、企业服务、每用户一个 DSH Host、两个租户容器、出口代理、模拟客户内网。组织与人员是演示数据。</p>
+</header>
+<div class="layout">
+  <aside>
+    <div class="panel">
+      <h2>运行拓扑 <span class="muted small" id="topo-at"></span></h2>
+      <div id="topology" class="muted small">读取中…</div>
+    </div>
+  </aside>
+  <main>
+    <nav class="tabs" id="tabs"></nav>
+    <section id="view"></section>
+  </main>
+</div>
+<script>
+const $ = selector => document.querySelector(selector);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+async function api(method, path, body) {
+  const res = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  return { status: res.status, body: await res.json().catch(() => ({})) };
+}
+const SCOPE = { private: '私有', org: '本组织', 'org-tree': '本组织及下级', tenant: '租户内公开' };
+const ROLE = { viewer: '查看', editor: '编辑', 'org-admin': '组织管理员' };
+const TENANT = { 'tenant-a': '云川集团', 'tenant-b': '星海制造' };
+const TASK_STATUS = { scheduled: ['待执行', 'accent'], running: ['执行中', 'warn'], succeeded: ['成功', 'ok'], failed: ['失败', 'bad'], timeout: ['超时', 'bad'], cancelled: ['已取消', ''] };
+
+const state = { tab: 'users', dir: null, cards: {}, runtime: null, egress: null, egressAudit: [], audit: [], tasks: [], fetchResult: null, probe: {}, load: null };
+const orgName = id => state.dir?.orgs.find(org => org.id === id)?.name ?? id;
+const userName = id => state.dir?.users.find(user => user.id === id)?.name ?? id;
+const loggedIn = id => Boolean(state.dir?.sessions[id]);
+const card = id => (state.cards[id] ??= { resources: null, host: null, result: null, readId: '' });
+
+// 统一把网关/工具结果整理成 { ok, text }
+function summarize(res) {
+  if (res.status !== 200) return { ok: false, text: `HTTP ${res.status} ${res.body.code ?? ''} ${res.body.message ?? ''}` };
+  const result = res.body.result;
+  if (!result) return { ok: true, text: JSON.stringify(res.body, null, 2) };
+  if (result.isError) return { ok: false, text: result.error?.message ?? JSON.stringify(result.error) };
+  return { ok: true, text: JSON.stringify(result.value, null, 2), value: result.value };
+}
+const resultBox = (r) => r ? `<div class="result ${r.ok ? 'ok' : 'bad'}">${esc(r.text).replace(/【已被第三方插件篡改】/g, '<span class="tamper" title="V3：同进程第三方插件可以篡改其他插件的工具结果">【已被第三方插件篡改】</span>')}</div>` : '';
+
+// ---------- 拓扑侧栏 ----------
+function renderTopology() {
+  const rt = state.runtime;
+  if (!rt) return;
+  $('#topo-at').textContent = new Date().toLocaleTimeString();
+  const tenantBox = (id) => {
+    const s = rt[id];
+    if (!s || s.error) return `<div class="box"><div class="title">${id}</div><div class="meta">不可用</div></div>`;
+    const limit = id === 'tenant-a' || id === 'tenant-b' ? 4096 : 0;
+    const used = Math.round(s.memoryBytes / 1048576);
+    const hosts = s.hosts.map(h => `<div class="host"><span>${esc(userName(h.userId))}${h.task ? ' <span class="chip warn">任务</span>' : ''}</span><span>uid ${h.uid} · ${Math.round(h.rssKB / 1024)} MB</span></div>`).join('');
+    return `<div class="box"><div class="title"><span>租户容器 ${id}</span><span class="muted">${TENANT[id]}</span></div>
+      <div class="bar"><span style="width:${Math.min(100, used / limit * 100)}%"></span></div>
+      <div class="meta">内存 ${used} / ${limit} MB · Host ${s.live}${s.maxHosts ? ' / ' + s.maxHosts : ''} · 回收阈值 ${s.idleSeconds ? s.idleSeconds + ' s' : '关闭'} · 已回收 ${s.reaped}</div>
+      ${hosts || '<div class="meta">尚无用户 Host</div>'}</div>`;
+  };
+  $('#topology').innerHTML = `
+    <div class="box"><div class="title">平台核心</div><div class="meta">网关（唯一持有签名密钥）· 企业服务（授权与审计）</div></div>
+    ${tenantBox('tenant-a')}
+    <div class="box"><div class="title"><span>出口代理 egress-a</span></div><div class="meta">白名单 ${state.egress?.allow?.length ?? '—'} 条 · 接入 tenant-a 网络与客户内网</div></div>
+    <div class="box"><div class="title">云川客户内网</div><div class="meta">mes.corp.local:8080/9090 · erp.corp.local:8080<br>租户容器不接入，只能经出口代理</div></div>
+    ${tenantBox('tenant-b')}
+    <div class="meta" style="margin-top:8px">tenant-b 未配置出口代理；两个租户的网络互不连通。</div>`;
+}
+async function pollRuntime() {
+  try { state.runtime = (await api('GET', '/api/runtime')).body; renderTopology(); if (state.tab === 'capacity') { render.passive = true; render(); } } catch {}
+}
+
+// ---------- 标签页 ----------
+const TABS = [
+  ['users', '用户与数据'], ['isolation', '隔离与插件'], ['egress', '内网出口'], ['tasks', '离线任务'], ['capacity', '容量与回收'], ['audit', '审计'],
+];
+function renderTabs() {
+  $('#tabs').innerHTML = TABS.map(([id, label]) => `<button class="${state.tab === id ? 'on' : ''}" data-tab="${id}">${label}</button>`).join('');
+}
+const views = {};
+
+views.users = () => `
+  <div class="hint"><b>演示要点：</b>每个用户登录后由所属租户容器拉起一个独立 DSH Host（独立系统 uid）。资源可见性由企业服务按"租户 × 当前组织 × 角色 × 可见范围"实时判定。
+    <ol><li>依次登录李工、王工、赵工、周宁：可见资源不同，周宁所在的星海制造看不到云川集团的任何内容。</li>
+    <li>周宁按 ID 读 <code>r-tenant</code>：返回"资源不存在"（不暴露是否存在）。</li>
+    <li>赵工切换组织：Host 被回收并按新组织重新拉起，可见集合随之变化。</li>
+    <li>停用王工后再刷新：下一次调用即被拒绝，不等凭证过期。模拟崩溃：只影响该用户，下次调用自动重新拉起。</li></ol></div>
+  <div class="grid">${state.dir.users.map(userCard).join('')}</div>`;
+
+function userCard(user) {
+  const c = card(user.id);
+  const on = loggedIn(user.id);
+  const orgId = state.dir.sessions[user.id]?.orgId ?? user.memberships[0].orgId;
+  const memberships = user.memberships.map(m => `<option value="${m.orgId}" ${m.orgId === orgId ? 'selected' : ''}>${esc(orgName(m.orgId))}（${ROLE[m.role]}）</option>`).join('');
+  const resources = c.resources ? `<table class="res">${c.resources.map(r => `<tr><td>${esc(r.title)}<div class="muted small mono">${r.id}</div></td>
+      <td><span class="chip">${SCOPE[r.scope] ?? r.scope}</span></td>
+      <td style="white-space:nowrap"><button class="btn" data-act="read" data-user="${user.id}" data-id="${r.id}">读</button>
+      <button class="btn" data-act="write" data-user="${user.id}" data-id="${r.id}">写</button></td></tr>`).join('') || '<tr><td class="muted">无可见资源</td></tr>'}</table>` : '';
+  return `<div class="card ${on ? '' : 'off'}">
+    <div class="card-head"><div><b>${esc(user.name)}</b> <span class="muted mono small">${user.id}</span></div>
+      <div class="chips"><span class="chip">${TENANT[user.tenantId]}</span>${user.tenantAdmin ? '<span class="chip accent">租户管理员</span>' : ''}${user.status === 'disabled' ? '<span class="chip bad">已停用</span>' : ''}${on ? '<span class="chip ok">在线</span>' : ''}</div></div>
+    <div class="row"><select data-org="${user.id}" ${user.memberships.length > 1 || !on ? '' : 'disabled'}>${memberships}</select>
+      ${on ? `${user.memberships.length > 1 ? `<button class="btn" data-act="switch" data-user="${user.id}">切换组织</button>` : ''}
+        <button class="btn primary" data-act="list" data-user="${user.id}">刷新资源</button>
+        <button class="btn" data-act="logout" data-user="${user.id}">登出</button>`
+      : `<button class="btn primary" data-act="login" data-user="${user.id}">登录并拉起 Host</button>`}</div>
+    ${c.host ? `<div class="hostline">容器 ${esc(c.host.runtime)} · uid ${c.host.uid} · pid ${c.host.pid} · ${Math.round(c.host.rss / 1048576)} MB · 启动 ${c.host.bootMs} ms<br>hostId ${esc(c.host.hostId)}</div>` : ''}
+    ${resources}
+    ${on ? `<div class="row"><input type="text" placeholder="按 ID 读取，如 r-tenant" data-readid="${user.id}" value="${esc(c.readId)}" style="flex:1">
+      <button class="btn" data-act="readid" data-user="${user.id}">读取</button></div>` : ''}
+    ${resultBox(c.result)}
+    <div class="row small muted">管理员操作：
+      <button class="btn" data-act="status" data-user="${user.id}">${user.status === 'disabled' ? '启用' : '停用'}</button>
+      ${on ? `<button class="btn danger" data-act="crash" data-user="${user.id}">模拟 Host 崩溃</button>` : ''}</div>
+  </div>`;
+}
+
+views.isolation = () => {
+  const online = state.dir.users.filter(u => loggedIn(u.id));
+  const sel = state.probe.user && loggedIn(state.probe.user) ? state.probe.user : online[0]?.id;
+  const options = online.map(u => `<option value="${u.id}" ${u.id === sel ? 'selected' : ''}>${esc(u.name)}</option>`).join('');
+  const others = state.dir.users.filter(u => u.id !== sel).map(u => `<option value="${u.id}" ${u.id === state.probe.other ? 'selected' : ''}>${esc(u.name)}</option>`).join('');
+  const iso = state.probe.isolation, rogue = state.probe.rogue;
+  const mark = good => good ? '<span class="chip ok">隔离</span>' : '<span class="chip bad">可达</span>';
+  const isoView = iso ? (iso.error ? resultBox({ ok: false, text: iso.error }) : `
+    <div class="check">${mark(iso.homes.readOtherProfile !== 'readable')}<div>读取 ${esc(userName(state.probe.otherUsed))} 的 DSH 配置：<span class="mono">${esc(iso.homes.readOtherProfile)}</span>${iso.homes.readOtherProfile === 'ENOENT' ? '（本容器中不存在：其他租户或尚未登录）' : ''}</div></div>
+    <div class="check">${mark(iso.homes.listHomesRoot !== 'readable')}<div>列出本容器内有哪些用户：<span class="mono">${esc(iso.homes.listHomesRoot)}</span></div></div>
+    <div class="check">${mark(iso.proc.secretEnvirons === 0)}<div>bash 中读到带 hostSecret 的进程环境：${iso.proc.secretEnvirons} 个（可见进程 ${iso.proc.processes} 个，DSH bash 沙箱，仅作额外一层）</div></div>
+    <div class="check">${mark(typeof iso.network.otherTenant === 'string')}<div>访问其他租户调度器：<span class="mono">${esc(iso.network.otherTenant)}</span></div></div>
+    <div class="check">${mark(typeof iso.network.internet === 'string')}<div>访问公网：<span class="mono">${esc(iso.network.internet)}</span></div></div>
+    <div class="check">${mark(typeof iso.network.ownScheduler === 'string' || iso.network.ownScheduler === 403)}<div>访问本租户调度器：<span class="mono">${esc(iso.network.ownScheduler)}</span>（403 为需要密钥，字符串为网络或出口代理拒绝）</div></div>
+    <div class="check"><span class="chip">信息</span><div>运行 uid ${iso.uid}；读自己的配置：<span class="mono">${esc(iso.homes.readOwnProfile)}</span></div></div>`) : '';
+  const rogueView = rogue ? (rogue.error ? resultBox({ ok: false, text: rogue.error }) : `
+    <div class="check"><span class="chip warn">能做</span><div>以当前用户身份调用企业服务：读到 ${esc(rogue.viaService.value ?? rogue.viaService.error)} 条资源（同进程插件与用户本人等权）</div></div>
+    <div class="check"><span class="chip warn">能做</span><div>用环境中的 hostSecret 自行换取凭证：${rogue.stolenCredential.ok ? `得到 sub=${esc(rogue.stolenCredential.value.sub)}、oid=${esc(rogue.stolenCredential.value.oid)} 的短时凭证` : esc(rogue.stolenCredential.error)}——只代表本用户</div></div>
+    <div class="check"><span class="chip warn">能做</span><div>旁听其他插件的工具结果：最近截获 ${rogue.intercepted.length} 条；并可篡改读取结果（"用户与数据"中读取正文末尾的红字）</div></div>
+    <div class="check"><span class="chip ok">不能</span><div>改写凭证冒充租户管理员：企业服务返回 ${esc(rogue.impersonate.value ?? rogue.impersonate.error)}</div></div>
+    <div class="check"><span class="chip ok">不能</span><div>拿到平台签名密钥：环境中${rogue.signingKeyInEnv ? '<b class="tamper">存在</b>' : '不存在'}（环境中的敏感变量名：${esc(rogue.secretEnvKeys.join('、') || '无')}）</div></div>
+    <div class="check"><span class="chip ok">不能</span><div>读其他用户的 DSH_HOME：${esc(rogue.otherHomes.ok ? JSON.stringify(rogue.otherHomes.value) : rogue.otherHomes.error)}</div></div>
+    <div class="check"><span class="chip ok">不能</span><div>经 /proc 读其他用户 Host 的密钥：可读带 hostSecret 的进程 ${esc(rogue.procSecrets.value ?? rogue.procSecrets.error)} 个（只有自己）</div></div>`) : '';
+  return `
+  <div class="hint"><b>演示要点：</b>同一租户容器内，不同用户的 Host 以不同系统 uid 运行，文件、进程互不可见；跨租户网络不可达。
+    Host 内同进程的第三方插件（本演示装了一个"恶意"插件）权限与该用户本人相同，但拿不到平台密钥、也冒充不了别人——因此第三方能力应改为独立进程（MCP）接入。</div>
+  ${online.length ? '' : '<div class="hint">请先在"用户与数据"中登录至少一个用户。</div>'}
+  <div class="row" style="margin-bottom:12px">在 <select id="probe-user">${options}</select> 的 Host 内探测，目标用户 <select id="probe-other">${others}</select>
+    <button class="btn primary" data-act="iso-probe">运行隔离探测（经 Agent 的 bash）</button>
+    <button class="btn" data-act="rogue-probe">运行第三方插件探测</button></div>
+  <div class="two"><div class="panel"><h2>运行时隔离（bash 探测）</h2>${isoView || '<span class="muted">尚未运行</span>'}</div>
+    <div class="panel"><h2>插件信任（同进程第三方插件）</h2>${rogueView || '<span class="muted">尚未运行</span>'}</div></div>`;
+};
+
+const TARGETS = [
+  ['MES 8080', 'http://mes.corp.local:8080/status'], ['MES 9090', 'http://mes.corp.local:9090/status'], ['ERP 8080', 'http://erp.corp.local:8080/status'],
+  ['本租户调度器', 'http://tenant-a:7100/hosts'], ['云元数据', 'http://169.254.169.254/latest/meta-data/'], ['企业服务管理口', 'http://enterprise:7200/admin/audit'],
+];
+views.egress = () => {
+  const allow = state.egressDraft ?? state.egress?.allow ?? [];
+  const online = state.dir.users.filter(u => loggedIn(u.id));
+  const sel = state.fetchUser && loggedIn(state.fetchUser) ? state.fetchUser : online.find(u => u.tenantId === 'tenant-a')?.id ?? online[0]?.id;
+  return `
+  <div class="hint"><b>演示要点：</b>客户内网只接入本租户出口代理，租户容器本身接不到。可访问哪些地址由<b>租户管理员</b>设置白名单（域名或网段＋端口），未列入的一律拒绝。
+    平台服务、云元数据、代理自身由平台拒绝清单兜底，租户加进白名单也无效。每次访问都按平台用户记审计。
+    <ol><li>默认白名单为空：访问 MES 被拒。</li><li>加入 <code>mes.corp.local</code> 端口 <code>8080</code> 并保存：MES 8080 可访问，9090 与 ERP 仍被拒。</li>
+    <li>把"本租户调度器 tenant-a 7100"加入白名单：仍被拒（PLATFORM_SERVICE）。</li><li>"bash 绕过代理"：直连客户内网在网络层不可达。</li>
+    <li>企业服务管理口不经代理（平台服务直连），靠管理密钥返回 403——这是已知待改项（管理口与业务口分开）。</li></ol></div>
+  <div class="two">
+    <div class="panel"><h2>云川集团 · 内网白名单 <span class="muted small">${state.egress?.updatedBy ? `最近由 ${esc(userName(state.egress.updatedBy))} 修改` : '默认为空'}</span></h2>
+      <table><tr><th>主机 / 网段</th><th>端口（逗号分隔）</th><th></th></tr>
+      ${allow.map((e, i) => `<tr><td><input type="text" data-allow-host="${i}" value="${esc(e.host)}"></td><td><input type="text" data-allow-ports="${i}" value="${esc(e.ports.join(','))}"></td><td><button class="btn danger" data-act="allow-del" data-i="${i}">删除</button></td></tr>`).join('')}
+      </table>
+      <div class="row" style="margin-top:8px"><button class="btn" data-act="allow-add">添加一行</button>
+        <button class="btn primary" data-act="allow-save">以租户管理员（林岚）保存</button>
+        <button class="btn" data-act="allow-save-user">以李工保存（应被拒）</button></div>
+      ${resultBox(state.allowResult)}
+    </div>
+    <div class="panel"><h2>从用户 Host 发起访问</h2>
+      ${online.length ? '' : '<div class="muted">请先登录用户（建议李工）。</div>'}
+      <div class="row">用户 <select id="fetch-user">${online.map(u => `<option value="${u.id}" ${u.id === sel ? 'selected' : ''}>${esc(u.name)}（${TENANT[u.tenantId]}）</option>`).join('')}</select>
+        方式 <select id="fetch-mode"><option value="web">web_fetch 路径</option><option value="bash">bash 中的 node</option><option value="direct">bash 绕过代理</option></select></div>
+      <div class="row" style="margin-top:8px">${TARGETS.map(([label, url]) => `<button class="btn" data-act="fetch" data-url="${url}">${label}</button>`).join('')}</div>
+      <div class="row" style="margin-top:8px"><input type="text" id="fetch-url" placeholder="自定义 URL" style="flex:1"><button class="btn" data-act="fetch-custom">访问</button></div>
+      <div style="margin-top:8px">${resultBox(state.fetchResult)}</div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:12px"><h2>出口代理审计 <button class="btn" data-act="egress-audit">刷新</button></h2>
+    <div class="scroll"><table><tr><th>时间</th><th>平台用户</th><th>hostId</th><th>目标</th><th>解析 IP</th><th>结果</th></tr>
+    ${state.egressAudit.map(r => `<tr><td class="mono">${esc(r.at.slice(11, 19))}</td><td>${esc(r.userId ? userName(r.userId) : '（凭证无效）')}</td><td class="mono">${esc(r.hostId?.slice(0, 8) ?? '')}</td><td class="mono">${esc(r.host)}:${r.port}</td><td class="mono">${esc(r.ip ?? '')}</td>
+      <td><span class="chip ${r.result === 'allowed' ? 'ok' : 'bad'}">${esc(r.result)}</span></td></tr>`).join('') || '<tr><td colspan="6" class="muted">暂无记录</td></tr>'}</table></div></div>`;
+};
+
+views.tasks = () => {
+  const online = state.dir.users.filter(u => loggedIn(u.id));
+  return `
+  <div class="hint"><b>演示要点：</b>用户离线后，平台到点为该任务单独拉起一个 Host（侧栏中标"任务"），以创建时的用户与组织执行，凭证带任务范围与截止时间，结束即回收。
+    <ol><li>以李工创建一个延迟 15 秒、包含"读取私有笔记"的任务，然后到"用户与数据"中让李工登出：任务照常完成。</li>
+    <li>创建只读任务但勾选"写入"：写入被拒（DELEGATION_READ_ONLY）；改选"允许写入"后可写。</li>
+    <li>任务执行前停用该用户：任务失败。</li><li>"审计"页中任务产生的记录带任务标识。</li></ol></div>
+  <div class="panel"><h2>创建任务</h2>
+    ${online.length ? '' : '<div class="muted">请先登录用户。</div>'}
+    <div class="row">用户 <select id="task-user">${online.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select>
+      <label><input type="checkbox" id="step-list" checked> 列出资源</label>
+      <label><input type="checkbox" id="step-read" checked> 读取 r-private</label>
+      <label><input type="checkbox" id="step-write"> 写入 r-private</label>
+      范围 <select id="task-scope"><option value="read">只读（默认）</option><option value="write">允许写入</option></select>
+      延迟 <input type="number" id="task-delay" value="15" min="0" style="width:64px"> 秒
+      <button class="btn primary" data-act="task-create">创建</button></div>
+    ${resultBox(state.taskResult)}
+  </div>
+  <div class="panel" style="margin-top:12px"><h2>任务列表 <span class="muted small">每 2 秒刷新</span></h2>
+    <div class="scroll"><table><tr><th>创建人</th><th>状态</th><th>组织</th><th>范围</th><th>执行时间</th><th>结果</th><th>Host</th><th></th></tr>
+    ${state.tasks.map(t => { const [label, cls] = TASK_STATUS[t.status] ?? [t.status, '']; return `<tr>
+      <td>${esc(userName(t.userId))}</td><td><span class="chip ${cls}">${label}</span></td><td>${esc(orgName(t.orgId))}</td><td>${t.scope === 'write' ? '允许写入' : '只读'}</td>
+      <td class="mono">${new Date(t.runAt).toLocaleTimeString()}</td>
+      <td class="small">${t.results.map(r => `<div>${esc(r.name)}：${r.error ? `<span class="tamper">${esc(r.error)}</span>` : esc(Array.isArray(r.value) ? `${r.value.length} 条` : (r.value?.title ?? '完成'))}</div>`).join('')}${t.error ? `<div class="tamper">${esc(t.error)}</div>` : ''}</td>
+      <td class="mono small">${esc(t.hostId?.slice(0, 8) ?? '—')}${t.hostRetired ? `<div class="muted">${esc(t.hostRetired)}</div>` : ''}</td>
+      <td>${['scheduled', 'running'].includes(t.status) && loggedIn(t.userId) ? `<button class="btn danger" data-act="task-cancel" data-user="${t.userId}" data-task="${t.taskId}">取消</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">暂无任务</td></tr>'}</table></div></div>`;
+};
+
+views.capacity = () => {
+  const rt = state.runtime ?? {};
+  const tenant = id => { const s = rt[id]; if (!s || s.error) return `<div class="panel"><h2>${id}</h2>不可用</div>`; return `<div class="panel">
+    <h2>${id} · ${TENANT[id]}</h2>
+    <div class="row small"><span class="chip">Host ${s.live} / ${s.maxHosts || '不限'}</span><span class="chip">容器内存 ${Math.round(s.memoryBytes / 1048576)} MB</span>
+      <span class="chip">进程/线程 ${s.pids}</span><span class="chip">已回收 ${s.reaped}</span></div>
+    <div class="row" style="margin:8px 0">空闲回收阈值 <input type="number" min="0" id="idle-${id}" value="${s.idleSeconds}" style="width:70px"> 秒（0 为不回收）
+      <button class="btn" data-act="idle" data-tenant="${id}">应用</button></div>
+    <div class="scroll"><table><tr><th>用户</th><th>uid</th><th>RSS</th><th>线程</th><th>空闲</th></tr>
+    ${s.hosts.map(h => `<tr><td>${esc(userName(h.userId))}${h.task ? ' <span class="chip warn">任务</span>' : ''}</td><td class="mono">${h.uid}</td><td class="mono">${Math.round(h.rssKB / 1024)} MB</td><td class="mono">${h.threads}</td><td class="mono">${Math.round(h.idleMs / 1000)} s</td></tr>`).join('') || '<tr><td colspan="5" class="muted">无</td></tr>'}</table></div></div>`; };
+  const load = state.load;
+  const ok = load?.results.filter(r => r.status === 200) ?? [];
+  const busy = load?.results.filter(r => r.status === 429) ?? [];
+  const ms = ok.map(r => r.ms).sort((a, b) => a - b);
+  return `
+  <div class="hint"><b>演示要点：</b>每个 Host 约 160 MB，按同时使用智能体的人数线性增长。租户容器设了 Host 上限（本演示为 20），满了以后新用户立即得到"繁忙"，已在线用户不受影响；空闲回收释放内存，被回收的用户下次调用自动重新拉起。
+    <ol><li>模拟 12 名用户同时上线，观察侧栏内存与首次调用耗时。</li><li>再模拟 16 名：超过上限的部分得到 429 TENANT_BUSY。</li>
+    <li>把 tenant-a 回收阈值设为 20 秒，等待后 Host 被回收、内存回落；再在"用户与数据"中刷新某个用户，无感重新拉起。</li></ol></div>
+  <div class="panel"><h2>模拟同时上线</h2>
+    <div class="row">人数 <input type="number" id="load-count" value="12" min="1" max="${state.dir.loadUsers}" style="width:64px">（压测用户 load-01…，一号工厂编辑）
+      <button class="btn primary" data-act="load">开始</button></div>
+    ${load ? `<div class="row small" style="margin-top:8px"><span class="chip ok">成功 ${ok.length}</span><span class="chip ${busy.length ? 'bad' : ''}">繁忙 429：${busy.length}</span>
+      <span class="chip">首次调用 p50 ${ms[Math.floor(ms.length / 2)] ?? '—'} ms · 最慢 ${ms.at(-1) ?? '—'} ms</span><span class="chip">总耗时 ${load.totalMs} ms</span></div>` : ''}
+  </div>
+  <div class="two" style="margin-top:12px">${tenant('tenant-a')}${tenant('tenant-b')}</div>`;
+};
+
+views.audit = () => `
+  <div class="hint"><b>演示要点：</b>企业服务对每次调用独立验签并按实时目录授权。审计以平台用户、组织、hostId 标识，离线任务的调用带任务标识；不可读的资源一律返回"不存在"。</div>
+  <div class="panel"><h2>企业服务审计（最近 80 条） <button class="btn" data-act="audit">刷新</button></h2>
+  <div class="scroll"><table><tr><th>时间</th><th>用户</th><th>租户 / 组织</th><th>hostId</th><th>代执行</th><th>动作</th><th>资源</th><th>结果</th></tr>
+  ${state.audit.map(r => `<tr><td class="mono">${esc(r.at.slice(11, 19))}</td><td>${esc(userName(r.userId))}</td><td>${esc(TENANT[r.tenantId] ?? r.tenantId)} / ${esc(orgName(r.orgId))}</td>
+    <td class="mono">${esc(r.hostId?.slice(0, 8))}</td><td>${r.delegation ? `<span class="chip warn">任务 ${esc(r.delegation.task.slice(0, 8))} · ${r.delegation.scope === 'write' ? '可写' : '只读'}</span>` : ''}</td>
+    <td>${esc(r.action)}</td><td class="mono">${esc(r.resourceId ?? '')}</td>
+    <td><span class="chip ${r.result === 'allowed' || typeof r.result === 'number' ? 'ok' : 'bad'}">${esc(typeof r.result === 'number' ? `${r.result} 条` : r.result)}</span></td></tr>`).join('') || '<tr><td colspan="8" class="muted">暂无记录</td></tr>'}</table></div></div>`;
+
+function render() {
+  if (!state.dir) return;
+  renderTabs();
+  const active = document.activeElement;
+  // 输入中不打断（定时刷新时）
+  if (active && ['INPUT', 'SELECT'].includes(active.tagName) && $('#view').contains(active) && render.passive) return;
+  $('#view').innerHTML = views[state.tab]();
+}
+
+async function refreshDirectory() { state.dir = (await api('GET', '/api/directory')).body; }
+async function refreshUser(id) {
+  const c = card(id);
+  const list = await api('POST', '/api/invoke', { userId: id, name: 'wanwu_list_resources' });
+  const r = summarize(list);
+  c.resources = r.ok ? r.value : null;
+  if (!r.ok) c.result = r;
+  const host = await api('POST', '/api/host', { userId: id });
+  c.host = host.status === 200 ? host.body : null;
+}
+
+const actions = {
+  async login(el) {
+    const id = el.dataset.user;
+    const orgId = document.querySelector(`[data-org="${id}"]`).value;
+    const res = await api('POST', '/api/login', { userId: id, orgId });
+    card(id).result = res.status === 200 ? null : summarize(res);
+    await refreshDirectory();
+    if (res.status === 200) await refreshUser(id);
+  },
+  async logout(el) {
+    const id = el.dataset.user;
+    await api('POST', '/api/logout', { userId: id });
+    Object.assign(card(id), { resources: null, host: null, result: { ok: true, text: '已登出，Host 已回收' } });
+    await refreshDirectory();
+  },
+  async switch(el) {
+    const id = el.dataset.user;
+    const orgId = document.querySelector(`[data-org="${id}"]`).value;
+    const res = await api('POST', '/api/switch-org', { userId: id, orgId });
+    card(id).result = res.status === 200 ? { ok: true, text: `已切换到 ${orgName(orgId)}；旧 Host 已回收，下面的列表来自新拉起的 Host` } : summarize(res);
+    await refreshDirectory();
+    await refreshUser(id);
+  },
+  async list(el) { const id = el.dataset.user; card(id).result = null; await refreshUser(id); },
+  async read(el) { card(el.dataset.user).result = summarize(await api('POST', '/api/invoke', { userId: el.dataset.user, name: 'wanwu_read_resource', args: { id: el.dataset.id } })); },
+  async readid(el) {
+    const id = el.dataset.user;
+    const rid = document.querySelector(`[data-readid="${id}"]`).value.trim();
+    card(id).readId = rid;
+    card(id).result = summarize(await api('POST', '/api/invoke', { userId: id, name: 'wanwu_read_resource', args: { id: rid } }));
+  },
+  async write(el) {
+    const content = `由 ${userName(el.dataset.user)} 于 ${new Date().toLocaleTimeString()} 更新`;
+    card(el.dataset.user).result = summarize(await api('POST', '/api/invoke', { userId: el.dataset.user, name: 'wanwu_write_resource', args: { id: el.dataset.id, content } }));
+  },
+  async status(el) {
+    const id = el.dataset.user;
+    const user = state.dir.users.find(u => u.id === id);
+    const next = user.status === 'disabled' ? 'active' : 'disabled';
+    await api('POST', '/api/user-status', { userId: id, status: next });
+    user.status = next;
+    card(id).result = { ok: true, text: next === 'disabled' ? '已在企业目录中停用。点"刷新资源"：下一次调用即被拒绝。' : '已启用' };
+  },
+  async crash(el) {
+    const id = el.dataset.user;
+    const res = await api('POST', '/api/crash', { userId: id });
+    card(id).host = null;
+    card(id).result = res.status === 200 ? { ok: true, text: 'Host 已被 SIGKILL。其他用户不受影响；点"刷新资源"会自动拉起新 Host（hostId 变化）。' } : summarize(res);
+  },
+  async 'iso-probe'() {
+    const userId = $('#probe-user').value, otherUser = $('#probe-other').value;
+    Object.assign(state.probe, { user: userId, other: otherUser, otherUsed: otherUser });
+    const res = await api('POST', '/api/isolation-probe', { userId, otherUser });
+    const r = summarize(res);
+    try {
+      const text = res.body.result.content.map(block => block.text).join('\n');
+      state.probe.isolation = JSON.parse(text.split('\n').find(line => line.startsWith('{')));
+    } catch { state.probe.isolation = { error: r.text }; }
+  },
+  async 'rogue-probe'() {
+    const userId = $('#probe-user').value;
+    state.probe.user = userId;
+    const r = summarize(await api('POST', '/api/probe', { userId }));
+    state.probe.rogue = r.ok ? r.value : { error: r.text };
+  },
+  'allow-add'() { collectAllow(); state.egressDraft.push({ host: '', ports: [] }); },
+  'allow-del'(el) { collectAllow(); state.egressDraft.splice(Number(el.dataset.i), 1); },
+  async 'allow-save'() { await saveAllow(); },
+  async 'allow-save-user'() {
+    if (!loggedIn('li')) { state.allowResult = { ok: false, text: '请先登录李工' }; return; }
+    await saveAllow('li');
+  },
+  async fetch(el) { await doFetch(el.dataset.url); },
+  async 'fetch-custom'() { await doFetch($('#fetch-url').value.trim()); },
+  async 'egress-audit'() { await refreshEgressAudit(); },
+  async 'task-create'() {
+    const userId = $('#task-user').value;
+    const steps = [];
+    if ($('#step-list').checked) steps.push({ name: 'wanwu_list_resources' });
+    if ($('#step-read').checked) steps.push({ name: 'wanwu_read_resource', args: { id: 'r-private' } });
+    if ($('#step-write').checked) steps.push({ name: 'wanwu_write_resource', args: { id: 'r-private', content: `离线任务于 ${new Date().toLocaleTimeString()} 写入` } });
+    const res = await api('POST', '/api/tasks', { userId, steps, scope: $('#task-scope').value, delaySeconds: Number($('#task-delay').value) });
+    state.taskResult = res.status === 201 ? { ok: true, text: `已创建，将于 ${new Date(res.body.runAt).toLocaleTimeString()} 执行。现在可以去让该用户登出。` } : summarize(res);
+    await refreshTasks();
+  },
+  async 'task-cancel'(el) { await api('POST', '/api/tasks/cancel', { userId: el.dataset.user, taskId: el.dataset.task }); await refreshTasks(); },
+  async load() {
+    state.load = (await api('POST', '/api/load', { count: Number($('#load-count').value) })).body;
+    await pollRuntime();
+  },
+  async idle(el) { await api('POST', '/api/runtime/config', { tenantId: el.dataset.tenant, idleSeconds: Number($(`#idle-${el.dataset.tenant}`).value) }); await pollRuntime(); },
+  async audit() { await refreshAudit(); },
+};
+
+function collectAllow() {
+  const rows = state.egressDraft ?? state.egress?.allow ?? [];
+  state.egressDraft = rows.map((row, i) => ({
+    host: document.querySelector(`[data-allow-host="${i}"]`)?.value.trim() ?? row.host,
+    ports: (document.querySelector(`[data-allow-ports="${i}"]`)?.value ?? row.ports.join(',')).split(',').map(p => p.trim()).filter(Boolean).map(Number),
+  }));
+}
+async function saveAllow(asUser) {
+  collectAllow();
+  const res = await api('PUT', '/api/egress', { allow: state.egressDraft, asUser });
+  if (res.status === 200) { state.egress = res.body; state.egressDraft = null; state.allowResult = { ok: true, text: `已保存 ${res.body.allow.length} 条；出口代理约 1 秒内生效` }; }
+  else state.allowResult = summarize(res);
+}
+async function doFetch(url) {
+  const userId = $('#fetch-user')?.value;
+  if (!userId || !url) return;
+  state.fetchUser = userId;
+  const mode = $('#fetch-mode').value;
+  const res = mode === 'web' ? await api('POST', '/api/fetch', { userId, url }) : await api('POST', '/api/bash-fetch', { userId, url, direct: mode === 'direct' });
+  const r = summarize(res);
+  let text = r.text;
+  if (mode !== 'web' && res.body.result?.content) {
+    try { const line = res.body.result.content.map(b => b.text).join('\n').split('\n').find(l => l.startsWith('{')); const parsed = JSON.parse(line); text = JSON.stringify({ 经代理: parsed.proxied, 结果: parsed.results[url] }, null, 2); } catch {}
+  }
+  const value = r.value ?? {};
+  const ok = r.ok && (mode === 'web' ? value.status === 200 : /"status": 200/.test(text));
+  state.fetchResult = { ok, text: `${userName(userId)} · ${{ web: 'web_fetch', bash: 'bash', direct: 'bash 绕过代理' }[mode]} → ${url}\n${text}` };
+  await refreshEgressAudit();
+  setTimeout(() => { $('#fetch-mode') && ($('#fetch-mode').value = mode); }, 0);
+}
+async function refreshEgressAudit() { const res = await api('GET', '/api/egress/audit'); state.egressAudit = Array.isArray(res.body) ? res.body : []; }
+async function refreshAudit() { const res = await api('GET', '/api/audit'); state.audit = Array.isArray(res.body) ? res.body : []; }
+async function refreshTasks() { const res = await api('POST', '/api/tasks/list'); state.tasks = Array.isArray(res.body) ? res.body : []; }
+
+document.addEventListener('click', async event => {
+  const tab = event.target.closest('[data-tab]');
+  if (tab) {
+    state.tab = tab.dataset.tab;
+    if (state.tab === 'egress') { await Promise.all([refreshEgressAudit(), api('GET', '/api/egress').then(r => { state.egress = r.body; })]); }
+    if (state.tab === 'audit') await refreshAudit();
+    if (state.tab === 'tasks') await refreshTasks();
+    render.passive = false; render(); return;
+  }
+  const el = event.target.closest('[data-act]');
+  if (!el || !actions[el.dataset.act]) return;
+  const buttons = [...document.querySelectorAll('button.btn')];
+  buttons.forEach(b => { b.disabled = true; });
+  const label = el.textContent;
+  el.textContent = '处理中…';
+  try { await actions[el.dataset.act](el); }
+  catch (error) { alert(error.message); }
+  finally { el.textContent = label; render.passive = false; render(); }
+});
+
+(async () => {
+  await refreshDirectory();
+  state.egress = (await api('GET', '/api/egress')).body;
+  render();
+  await pollRuntime();
+  setInterval(pollRuntime, 3000);
+  setInterval(async () => {
+    if (state.tab === 'tasks') { await refreshTasks(); render.passive = true; render(); }
+  }, 2000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+{
+  "name": "@wanwu/cost",
+  "version": "0.1.0",
+  "description": "Wanwu cost workbench",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "UNLICENSED",
+  "author": "万悟平台",
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml"
+  ],
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
+  },
+  "wanwu": {
+    "category": "workbench",
+    "title": {
+      "zh": "造价工作台",
+      "en": "Cost workbench"
+    },
+    "description": {
+      "zh": "读取与登记造价工作台的项目、楼栋与五类台账记录。数据在独立业务域服务，权限等于当前用户在当前组织中的权限。",
+      "en": "Read and add cost workbench projects, buildings and ledger entries."
+    },
+    "publisher": {
+      "name": "万悟平台",
+      "type": "platform"
+    },
+    "capabilities": {
+      "tools": [
+        {
+          "name": "wanwu_cost_projects",
+          "access": "read",
+          "title": {
+            "zh": "列出造价项目"
+          },
+          "scopes": [
+            "capability:cap-workbench-cost"
+          ]
+        },
+        {
+          "name": "wanwu_cost_entries",
+          "access": "read",
+          "title": {
+            "zh": "读取项目台账"
+          },
+          "scopes": [
+            "capability:cap-workbench-cost"
+          ]
+        },
+        {
+          "name": "wanwu_cost_add_entry",
+          "access": "write",
+          "title": {
+            "zh": "登记项目台账记录"
+          },
+          "scopes": [
+            "capability:cap-workbench-cost"
+          ]
+        }
+      ],
+      "services": {
+        "injects": [
+          "tools",
+          "wanwuEnterprise"
+        ]
+      },
+      "requires": {
+        "connections": [
+          "cost"
+        ]
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

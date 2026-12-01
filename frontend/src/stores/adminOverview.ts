@@ -2,11 +2,12 @@ import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { RouteLocationRaw } from 'vue-router'
 import { adminCapabilityLink } from '@/adminCatalogs'
+import { adminRunLocation, adminRunMenus, runKinds } from '@/adminRunRoutes'
 import { pluginIssues } from '@/adminDependencies'
 import { useOrganizationAdminStore } from './organizationAdmin'
 import { usePlatformStore } from './platform'
 import { useAdminRuntimeStore } from './adminRuntime'
-import { usageCost } from './adminUsage'
+import { hasMeasuredUsage, type RunKind } from './adminUsage'
 import { useScenarioTaskStore } from './scenarioTasks'
 
 export type OverviewPeriod = '24h' | '7d' | '30d'
@@ -39,8 +40,8 @@ export const useAdminOverviewStore = defineStore('admin-overview', () => {
     const records = runtime.inScope(filters, end)
     const totals = runtime.totals(records)
     const capabilities = organization.capabilities.filter(item => item.type !== 'AI 员工')
-    const activityLocation = (extra = {}): RouteLocationRaw => ({ name: 'admin-activity', query: { ...filters, ...extra } })
-    const usageLocation = (): RouteLocationRaw => ({ name: 'admin-usage', query: filters })
+    const activityLocation = (kind: RunKind, extra = {}) => adminRunLocation(kind, { ...filters, ...extra })
+    const usageLocation = (metering: string): RouteLocationRaw => ({ name: 'admin-usage', query: { ...filters, metering } })
     const issueDetails: OverviewDetailRow[] = []
     const covered = new Set<string>()
     const related = (items: typeof capabilities) => items.filter(item => item.type !== 'AI 员工')
@@ -73,11 +74,18 @@ export const useAdminOverviewStore = defineStore('admin-overview', () => {
       issueDetails.push({ id: item.id, title: item.name, subtitle: item.issues.join('；') || '尚无已发布版本', value: '能力未就绪', severity: 'warning', to: adminCapabilityLink(item) })
     }
     issueDetails.sort((a, b) => Number(b.severity === 'danger') - Number(a.severity === 'danger'))
-    const byKind = (kind: 'assistant' | 'workbench'): OverviewDetailRow[] => [...new Set(records.filter(item => item.kind === kind).map(item => item.targetId))].map(id => {
+    const byKind = (kind: RunKind): OverviewDetailRow[] => [...new Set(records.filter(item => item.kind === kind).map(item => item.targetId))].map(id => {
       const matching = records.filter(item => item.kind === kind && item.targetId === id)
-      return { id, title: runtime.capabilityName(id), subtitle: `${new Set(matching.map(item => item.userId)).size} 位成员 · ${matching.filter(item => item.status === '失败').length} 次失败`, value: `${matching.length} 次`, to: activityLocation({ target: id, kind }) }
+      return { id, title: runtime.capabilityName(id), subtitle: `${new Set(matching.map(item => item.userId)).size} 位成员 · ${matching.filter(item => item.status === '失败').length} 次失败`, value: `${matching.length} 次`, to: activityLocation(kind, { target: id }) }
     })
-    const members: OverviewDetailRow[] = [...new Set(records.map(item => item.userId))].map(id => ({ id, title: runtime.memberName(id), subtitle: platform.users.find(item => item.id === id)?.department ?? '', value: `${records.filter(item => item.userId === id).length} 次使用`, to: activityLocation({ q: runtime.memberName(id) }) }))
+    const members: OverviewDetailRow[] = [...new Set(records.map(item => item.userId))].map(id => {
+      const matching = records.filter(item => item.userId === id)
+      const related = runKinds.filter(kind => matching.some(item => item.kind === kind))
+        .map(kind => ({ id: kind, title: adminRunMenus[kind].title, to: activityLocation(kind, { member: id }) }))
+      return { id, title: runtime.memberName(id), subtitle: platform.users.find(item => item.id === id)?.department ?? '',
+        value: `${matching.length} 次使用`, related }
+    })
+    const measured = records.filter(hasMeasuredUsage)
     const bucketCount = period === '7d' ? 7 : 6
     const bucketSize = (end - start) / bucketCount
     const trend = Array.from({ length: bucketCount }, (_, index) => {
@@ -89,17 +97,17 @@ export const useAdminOverviewStore = defineStore('admin-overview', () => {
       metrics: [
         { id: 'members', label: '活跃成员', value: integer(totals.members), detail: '有助理或工作台活动的成员' },
         { id: 'assistant', label: '助理请求', value: integer(records.filter(item => item.kind === 'assistant').length), detail: '所选范围内的请求记录' },
-        { id: 'workbench', label: '工作台操作', value: integer(records.filter(item => item.kind === 'workbench').length), detail: `${new Set(records.filter(item => item.kind === 'workbench').map(item => item.userId)).size} 位成员 · 访问与关键操作` },
+        { id: 'workbench', label: '工作台活动', value: integer(totals.accesses + totals.operations), detail: `访问 ${integer(totals.accesses)} 次 · 关键操作 ${integer(totals.operations)} 次` },
         { id: 'failures', label: '执行失败', value: integer(totals.failed), detail: '所选范围内的历史失败记录' },
         { id: 'tokens', label: 'Token 用量', value: integer(totals.tokens), detail: '输入与输出 Token 合计' },
         { id: 'cost', label: '估算费用', value: currency(totals.cost), detail: `${totals.unpriced} 次请求尚未计价` },
       ],
       details: { members, assistant: byKind('assistant'), workbench: byKind('workbench'), tasks: [], issues: issueDetails,
-        failures: records.filter(item => item.status === '失败').map(item => ({ id: item.id, title: `${runtime.capabilityName(item.targetId)} · ${item.operation}`, subtitle: `${runtime.memberName(item.userId)} · ${item.note ?? '执行失败'}`, value: '失败', to: activityLocation({ record: item.id }) })),
-        tokens: [{ id: 'input', title: '输入 Token', subtitle: '同一运行记录汇总', value: integer(records.reduce((sum, item) => sum + item.inputTokens, 0)), to: usageLocation() }, { id: 'output', title: '输出 Token', subtitle: '同一运行记录汇总', value: integer(records.reduce((sum, item) => sum + item.outputTokens, 0)), to: usageLocation() }],
-        cost: [{ id: 'priced', title: '已计价请求', subtitle: '示例单价：输入 ¥2、输出 ¥3／百万 Token', value: currency(records.reduce((sum, item) => sum + usageCost(item), 0)), to: usageLocation() }, { id: 'unpriced', title: '未计价请求', subtitle: '费用及真实计量待接入', value: `${totals.unpriced} 次`, to: usageLocation() }] },
+        failures: records.filter(item => item.status === '失败').map(item => ({ id: item.id, title: `${runtime.capabilityName(item.targetId)} · ${item.operation}`, subtitle: `${runtime.memberName(item.userId)} · ${item.note ?? '执行失败'}`, value: '失败', to: activityLocation(item.kind, { record: item.id, status: '失败' }) })),
+        tokens: [{ id: 'input', title: '输入 Token', subtitle: '已计量请求', value: integer(measured.reduce((sum, item) => sum + item.inputTokens, 0)), to: usageLocation('measured') }, { id: 'output', title: '输出 Token', subtitle: '已计量请求', value: integer(measured.reduce((sum, item) => sum + item.outputTokens, 0)), to: usageLocation('measured') }],
+        cost: [{ id: 'priced', title: '已计价请求', subtitle: '示例单价：输入 ¥2、输出 ¥3／百万 Token', value: currency(totals.cost), to: usageLocation('priced') }, { id: 'unpriced', title: '未计价请求', subtitle: '已计量、尚未设置价格', value: `${totals.unpriced} 次`, to: usageLocation('unpriced') }] },
       trend,
-      runs: [...records].sort((a, b) => b.at - a.at).map(item => ({ id: item.id, title: `${runtime.capabilityName(item.targetId)} · ${item.operation}`, employee: runtime.memberName(item.userId), origin: item.kind === 'assistant' ? '助理' : '工作台', status: item.status, at: new Date(item.at).toISOString(), to: activityLocation({ record: item.id }) })),
+      runs: [...records].sort((a, b) => b.at - a.at).map(item => ({ id: item.id, title: `${runtime.capabilityName(item.targetId)} · ${item.operation}`, employee: runtime.memberName(item.userId), origin: item.kind === 'assistant' ? '助理' : '工作台', status: item.status, at: new Date(item.at).toISOString(), to: activityLocation(item.kind, { record: item.id }) })),
     }
   }
   return { snapshot, refreshedAt, refresh }

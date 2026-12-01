@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageHeader from '@/components/PageHeader.vue'
+import { isAdminRunLocation } from '@/adminRunRoutes'
 import { useAdminListQuery } from '@/adminListQuery'
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -64,6 +65,7 @@ function check(failed = false) {
         <RouterLink class="back-link" :to="{ name: 'admin-plugins', query: { ...route.query, tab: undefined } }"><ArrowLeft :size="16" />返回插件接入</RouterLink>
       </template>
       <template #actions>
+        <RouterLink v-if="selected && admin.canViewRuns && isAdminRunLocation(route.query.returnTo)" class="back-link" :to="route.query.returnTo">返回运行记录</RouterLink>
         <el-button v-if="!route.params.id" type="primary" :icon="Plus" @click="create">添加插件</el-button>
         <template v-else-if="selected && detailTab === 'overview'">
           <el-button type="primary" :disabled="!selected.enabled" @click="check()">检查加载</el-button>

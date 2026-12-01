@@ -1,0 +1,18 @@
+{
+  "name": "@wanwu/plugin-devkit",
+  "version": "0.1.0",
+  "description": "万悟企业插件开发套件：模板、本地检查、本机真实 DSH 调试与 AI 开发指引",
+  "type": "module",
+  "bin": { "wanwu-plugin": "./bin/wanwu-plugin.mjs" },
+  "exports": {
+    ".": "./lib/index.js",
+    "./scan": "./lib/scan.js"
+  },
+  "files": ["bin", "lib", "dev-host", "template", "skills"],
+  "engines": { "node": ">=22.19.0" },
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1"
+  },
+  "license": "UNLICENSED"
+}

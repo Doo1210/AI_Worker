@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="704" viewBox="0 0 1280 704" role="img" aria-labelledby="title description">
+  <title id="title">组织 AI 员工运行</title>
+  <desc id="description">AI 员工接受交办或由规则触发，按组织授予的身份和权限调用服务或操作浏览器，按业务约定交付结果或转人工。平台记录任务来源、进度、结果和交接。</desc>
+  <style>
+    text { font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; }
+    .title { fill: #182c41; font-size: 38px; font-weight: 700; }
+    .stage-title { fill: #182c41; font-size: 26px; font-weight: 700; }
+    .stage-summary { fill: #405c74; font-size: 19px; }
+    .card-title { fill: #182c41; font-size: 22px; font-weight: 700; }
+    .card-summary { fill: #40576d; font-size: 19px; }
+    .foundation-title { fill: #fff; font-size: 28px; font-weight: 700; }
+    .role-title { fill: #fff; font-size: 20px; font-weight: 700; }
+    .role-summary { fill: #e3eef7; font-size: 18px; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#58728c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect width="1280" height="704" fill="#fff"/>
+  <text x="48" y="76" class="title">组织 AI 员工运行</text>
+
+  <g aria-label="交办或规则触发">
+    <rect x="48" y="112" width="360" height="352" rx="20" fill="#f0f5fc" stroke="#ccdcee" stroke-width="2"/>
+    <text x="72" y="157" class="stage-title">交办或规则触发</text>
+    <text x="72" y="189" class="stage-summary">登记任务来源和业务对象</text>
+
+    <rect x="72" y="214" width="312" height="104" rx="12" fill="#fff" stroke="#ccdcee"/>
+    <text x="92" y="246" class="card-title">人员交办</text>
+    <text x="92" y="276" class="card-summary">通过工作门户、企业消息渠道</text>
+    <text x="92" y="301" class="card-summary">或已接入的业务系统</text>
+
+    <rect x="72" y="332" width="312" height="106" rx="12" fill="#fff" stroke="#ccdcee"/>
+    <text x="92" y="364" class="card-title">规则触发</text>
+    <text x="92" y="394" class="card-summary">到达预设时间或发生业务事件</text>
+  </g>
+
+  <g aria-label="调用服务或操作浏览器">
+    <rect x="460" y="112" width="360" height="352" rx="20" fill="#edf6f3" stroke="#c9e0d9" stroke-width="2"/>
+    <text x="484" y="157" class="stage-title">调用服务或操作浏览器</text>
+    <text x="484" y="189" class="stage-summary">按组织授予的身份与权限执行</text>
+
+    <rect x="484" y="214" width="312" height="104" rx="12" fill="#fff" stroke="#c9e0d9"/>
+    <text x="504" y="246" class="card-title">调用服务</text>
+    <text x="504" y="276" class="card-summary">通过获授权的接口查询数据</text>
+    <text x="504" y="301" class="card-summary">或执行相应业务操作</text>
+
+    <rect x="484" y="332" width="312" height="106" rx="12" fill="#fff" stroke="#c9e0d9"/>
+    <text x="504" y="364" class="card-title">操作浏览器</text>
+    <text x="504" y="394" class="card-summary">在获授权的业务页面办理</text>
+    <text x="504" y="419" class="card-summary">例如查阅公告、填写表单</text>
+  </g>
+
+  <g aria-label="交付结果或转人工">
+    <rect x="872" y="112" width="360" height="352" rx="20" fill="#f0f5fc" stroke="#ccdcee" stroke-width="2"/>
+    <text x="896" y="157" class="stage-title">交付结果或转人工</text>
+    <text x="896" y="189" class="stage-summary">按业务约定流转任务和结果</text>
+
+    <rect x="896" y="214" width="312" height="104" rx="12" fill="#fff" stroke="#ccdcee"/>
+    <text x="916" y="246" class="card-title">交付结果</text>
+    <text x="916" y="276" class="card-summary">回传原渠道、写回业务记录</text>
+    <text x="916" y="301" class="card-summary">或交给下一岗位</text>
+
+    <rect x="896" y="332" width="312" height="106" rx="12" fill="#fff" stroke="#ccdcee"/>
+    <text x="916" y="364" class="card-title">转人工</text>
+    <text x="916" y="394" class="card-summary">由指定人员补充信息、复核</text>
+    <text x="916" y="419" class="card-summary">或接手异常</text>
+  </g>
+
+  <g fill="none" stroke="#58728c" stroke-width="2.5" stroke-linecap="round" marker-end="url(#arrow)" aria-hidden="true">
+    <path d="M 408 293 H 454"/>
+    <path d="M 820 293 H 866"/>
+  </g>
+
+  <g aria-label="运行记录与分工">
+    <rect x="48" y="503" width="1184" height="153" rx="20" fill="#19324a"/>
+    <text x="76" y="547" class="foundation-title">运行记录与分工</text>
+    <g fill="#294861">
+      <rect x="76" y="568" width="365" height="66" rx="10"/>
+      <rect x="457" y="568" width="365" height="66" rx="10"/>
+      <rect x="838" y="568" width="366" height="66" rx="10"/>
+    </g>
+    <text x="96" y="594" class="role-title">运行记录</text>
+    <text x="96" y="619" class="role-summary">任务来源、进度、结果与交接</text>
+    <text x="477" y="594" class="role-title">责任人</text>
+    <text x="477" y="619" class="role-summary">岗位配置、试用、复核与接手</text>
+    <text x="858" y="594" class="role-title">管理者</text>
+    <text x="858" y="619" class="role-summary">授权、启停、生效版本与运行监管</text>
+  </g>
+</svg>

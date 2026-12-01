@@ -1,0 +1,143 @@
+# Agent 原型拓扑：在 V5/V8 的基础上加入真实模型（经平台模型网关）、企业插件私有仓库与插件平台。
+#   core      ：网关（对宿主机发布）、企业服务、插件平台、模型网关（唯一能出公网的平台服务，访问上游模型）
+#   platform  ：私有仓库与发布作业（平台与第三方插件），只有插件平台能访问仓库
+#   tenant-*  ：每租户一张 internal 网络；租户容器只能访问网关、企业服务、插件平台、模型网关与本租户出口代理
+#   intranet-a：云川集团的客户内网（MES、ERP），只有 egress-a 接入
+name: wanwu-agent
+
+x-image: &image
+  build: { context: .., dockerfile: agent/Dockerfile }
+  image: wanwu-agent:dev
+  # 原型代码挂载进容器：改代码后 docker restart 对应容器即可，不必重建镜像
+  volumes:
+    - ../enterprise:/app/enterprise:ro
+    - ../gateway:/app/gateway:ro
+    - ../platform:/app/platform:ro
+    - ../devkit:/app/devkit:ro
+    - ../tenant:/app/tenant:ro
+    - ../bundle:/app/bundle:ro
+    - ../v5:/app/v5:ro
+    - ./portal.html:/app/agent/portal.html:ro
+    - ../workbench/dist:/app/workbench/dist:ro
+    - ./registry:/app/agent/registry:ro
+
+services:
+  registry:
+    image: verdaccio/verdaccio:6.1.6
+    volumes: ["./registry:/verdaccio/conf:ro"]
+    networks: [platform]
+
+  publisher:
+    <<: *image
+    command: ["node", "agent/publish.mjs"]
+    environment: { REGISTRY_URL: http://registry:4873 }
+    networks: [platform]
+    depends_on: [registry]
+    restart: "no"
+
+  plugins:
+    <<: *image
+    command: ["node", "platform/plugins.js"]
+    environment:
+      REGISTRY_URL: http://registry:4873
+      PUBLIC_URL: http://plugins:7400
+      PLATFORM_KEY: ${PLATFORM_KEY:?}
+      REGISTRY_KEY: ${REGISTRY_KEY:?}
+      PLUGIN_SCOPES: "@wanwu/,@qingkong/"
+      ADVISORIES_FILE: /app/agent/registry/advisories.json
+    networks: [core, platform, tenant-a, tenant-b]
+
+  model-gateway:
+    <<: *image
+    command: ["node", "platform/model-gateway.js"]
+    environment:
+      MODEL_UPSTREAM: ${WANWU_MODEL_BASE_URL:-https://api.deepseek.com}
+      MODEL_API_KEY: ${WANWU_MODEL_API_KEY:?需要在启动环境中提供 WANWU_MODEL_API_KEY}
+      GATEWAY_URL: http://gateway:7000
+      MODEL_AUTH_KEY: ${MODEL_AUTH_KEY:?}
+      ADMIN_KEY: ${MODEL_ADMIN_KEY:?}
+    networks: [core, tenant-a, tenant-b]
+
+  enterprise:
+    <<: *image
+    command: ["node", "enterprise/service.js"]
+    environment:
+      ENTERPRISE_PORT: "7200"
+      ENTERPRISE_SIGNING_KEY: ${SIGNING_KEY:?}
+      ENTERPRISE_ADMIN_KEY: ${ADMIN_KEY:?}
+    networks: [core, tenant-a, tenant-b]
+
+  gateway:
+    <<: *image
+    command: ["node", "gateway/gateway.js"]
+    environment:
+      GATEWAY_PORT: "7000"
+      GATEWAY_INTERNAL_URL: http://gateway:7000
+      GATEWAY_SIGNING_KEY: ${SIGNING_KEY:?}
+      ENTERPRISE_URL: http://enterprise:7200
+      ENTERPRISE_ADMIN_KEY: ${ADMIN_KEY:?}
+      SCHEDULER_KEY: ${SCHEDULER_KEY:?}
+      TENANT_SCHEDULERS: '{"tenant-a":"http://tenant-a:7100","tenant-b":"http://tenant-b:7100"}'
+      TENANT_EGRESS: '{"tenant-a":{"proxy":"egress-a:3128","key":"${EGRESS_KEY:?}"}}'
+      MODEL_GATEWAY_URL: http://model-gateway:7300
+      MODEL_AUTH_KEY: ${MODEL_AUTH_KEY:?}
+      MODEL_ADMIN_KEY: ${MODEL_ADMIN_KEY:?}
+      PLUGINS_URL: http://plugins:7400
+      PLATFORM_KEY: ${PLATFORM_KEY:?}
+      REGISTRY_KEY: ${REGISTRY_KEY:?}
+      PUBLIC_URL: http://127.0.0.1:${GATEWAY_PUBLISH:-17000}
+      PORTAL_FILE: /app/agent/portal.html
+      TASK_MAX_SECONDS: "300"
+    networks: [core, tenant-a, tenant-b]
+    ports: ["127.0.0.1:${GATEWAY_PUBLISH:-17000}:7000"]
+    depends_on: [enterprise, plugins, model-gateway, tenant-a, tenant-b]
+
+  tenant-a: &tenant
+    <<: *image
+    hostname: tenant-a
+    command: ["node", "tenant/scheduler.js"]
+    environment: &tenant-env
+      TENANT_ID: tenant-a
+      SCHEDULER_KEY: ${SCHEDULER_KEY:?}
+      HOST_FLAVOR: agent
+      PLUGIN_SCOPES: "@wanwu/,@qingkong/"
+      MAX_HOSTS: "20"
+      IDLE_SECONDS: "0"
+    networks: [tenant-a]
+    mem_limit: 4g
+    pids_limit: 2048
+
+  tenant-b:
+    <<: *tenant
+    hostname: tenant-b
+    environment:
+      <<: *tenant-env
+      TENANT_ID: tenant-b
+    networks: [tenant-b]
+
+  egress-a:
+    <<: *image
+    command: ["node", "tenant/egress.js"]
+    environment:
+      TENANT_ID: tenant-a
+      EGRESS_KEY: ${EGRESS_KEY:?}
+      GATEWAY_URL: http://gateway:7000
+      DENY_HOSTS: gateway,enterprise,plugins,model-gateway,tenant-a,egress-a
+      AUTH_CACHE_MS: "1000"
+    networks: [tenant-a, intranet-a]
+
+  mes:
+    <<: *image
+    command: ["node", "v5/intranet.mjs", "mes", "8080", "9090"]
+    networks: { intranet-a: { aliases: [mes.corp.local] } }
+  erp:
+    <<: *image
+    command: ["node", "v5/intranet.mjs", "erp", "8080"]
+    networks: { intranet-a: { aliases: [erp.corp.local] } }
+
+networks:
+  core: {}
+  platform: { internal: true }
+  tenant-a: { internal: true }
+  tenant-b: { internal: true }
+  intranet-a: { internal: true }

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="企业 AI 应用中台管理后台独立交互原型">
+  <title>管理后台 · 企业 AI 应用中台</title>
+  <link href="./styles.css" rel="stylesheet">
+  <script defer src="./assets/icons.js"></script>
+  <script defer src="./data.js"></script>
+  <script defer src="./console.js"></script>
+  <script defer src="./details.js"></script>
+  <script defer src="./actions.js"></script>
+</head>
+<body>
+  <header class="shell-header">
+    <button class="icon-button mobile-trigger" id="menu-toggle" aria-label="打开管理菜单" aria-expanded="false" aria-controls="sidebar">☰</button>
+    <a class="brand" href="#/overview"><span class="brand-mark" aria-hidden="true">A</span><span>企业 AI 应用中台<small>企业治理控制台</small></span></a>
+    <div class="header-actions"><span class="tenant">启衡制造集团</span><label class="account-label"><span class="sr-only">切换管理身份</span><select id="account" aria-label="切换管理身份"></select></label></div>
+  </header>
+  <div class="shell">
+    <aside id="sidebar" aria-label="管理菜单"></aside>
+    <main id="content"></main>
+  </div>
+  <button class="menu-scrim" type="button" tabindex="-1" aria-label="关闭管理菜单"></button>
+  <dialog id="drawer" aria-labelledby="drawer-title"><div id="drawer-content"></div></dialog>
+  <div id="notice" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,4 @@
+# 插件包补丁：挂载本包的 Cordis 插件。依赖的服务由 inject 声明，缺失时插件不激活。
+- insert:
+    - id: wanwu-device-telemetry
+      name: '@wanwu/device-telemetry'

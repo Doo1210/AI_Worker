@@ -1,0 +1,4 @@
+{
+  "title": "Platform page host",
+  "description": "The platform owns the only page slot; third-party pages run in a sandboxed iframe."
+}

@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="666" viewBox="0 0 1280 666" role="img" aria-labelledby="title description">
+  <title id="title">个人工作提效</title>
+  <desc id="description">员工从通用助理会话、平台内业务工作台或原有业务系统发起工作，借助助理处理资料和业务对象，并核对结果。各入口共用会话绑定、文件中心和平台运行底座。</desc>
+  <style>
+    text { font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif; }
+    .title { fill: #182c41; font-size: 38px; font-weight: 700; }
+    .group-title { fill: #182c41; font-size: 28px; font-weight: 700; }
+    .summary { fill: #405c74; font-size: 20px; }
+    .card-title { fill: #182c41; font-size: 24px; font-weight: 700; }
+    .card-summary { fill: #40576d; font-size: 19px; }
+    .plugin-label { fill: #275777; font-size: 18px; font-weight: 600; }
+    .foundation-title { fill: #fff; font-size: 28px; font-weight: 700; }
+    .module-title { fill: #fff; font-size: 21px; font-weight: 700; }
+    .module-summary { fill: #e3eef7; font-size: 18px; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#58728c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect width="1280" height="666" fill="#fff"/>
+  <text x="48" y="76" class="title">个人工作提效</text>
+  <text x="48" y="113" class="summary">员工发起工作，借助 AI 处理资料或业务对象，并核对和确认结果</text>
+
+  <g aria-label="1 通用办公">
+    <rect x="48" y="145" width="356" height="252" rx="20" fill="#f0f5fc" stroke="#ccdcee" stroke-width="2"/>
+    <text x="72" y="190" class="group-title">1 通用办公</text>
+
+    <rect x="72" y="215" width="308" height="160" rx="12" fill="#fff" stroke="#ccdcee"/>
+    <text x="92" y="252" class="card-title">通用助理会话</text>
+    <text x="92" y="287" class="card-summary">从工作门户发起会话</text>
+    <text x="92" y="313" class="card-summary">整理资料、分析表格、起草文档</text>
+    <text x="92" y="349" class="plugin-label">助理插件</text>
+  </g>
+
+  <g aria-label="N 岗位专业工作">
+    <rect x="424" y="145" width="808" height="252" rx="20" fill="#edf6f3" stroke="#c9e0d9" stroke-width="2"/>
+    <text x="448" y="190" class="group-title">N 岗位专业工作</text>
+
+    <rect x="448" y="215" width="374" height="160" rx="12" fill="#fff" stroke="#c9e0d9"/>
+    <text x="468" y="252" class="card-title">平台内业务工作台</text>
+    <text x="468" y="287" class="card-summary">操作图纸、台账等业务对象</text>
+    <text x="468" y="313" class="card-summary">专业助理结合当前对象和选区辅助</text>
+    <text x="468" y="349" class="plugin-label">业务工作台插件＋助理插件</text>
+
+    <rect x="834" y="215" width="374" height="160" rx="12" fill="#fff" stroke="#c9e0d9"/>
+    <text x="854" y="252" class="card-title">接入原有软件或业务系统</text>
+    <text x="854" y="287" class="card-summary">从原系统界面或平台使用专业助理</text>
+    <text x="854" y="313" class="card-summary">实际业务操作在原软件中执行</text>
+    <text x="854" y="349" class="plugin-label">系统嵌入插件＋助理插件</text>
+  </g>
+
+  <g fill="none" stroke="#58728c" stroke-width="2.5" stroke-linecap="round" marker-end="url(#arrow)" aria-hidden="true">
+    <path d="M 226 375 V 451"/>
+    <path d="M 635 375 V 451"/>
+    <path d="M 1021 375 V 451"/>
+  </g>
+
+  <g aria-label="共用会话与文件能力">
+    <rect x="48" y="457" width="1184" height="161" rx="20" fill="#19324a"/>
+    <text x="76" y="501" class="foundation-title">共用会话与文件能力</text>
+    <text x="1204" y="498" class="module-summary" text-anchor="end">由 DeepSeek Harness 执行引擎和企业平台服务支撑</text>
+
+    <rect x="76" y="522" width="556" height="72" rx="10" fill="#294861"/>
+    <text x="96" y="550" class="module-title">会话绑定</text>
+    <text x="96" y="578" class="module-summary">每个会话绑定一个助理和一个工作目录</text>
+
+    <rect x="648" y="522" width="556" height="72" rx="10" fill="#294861"/>
+    <text x="668" y="550" class="module-title">文件中心</text>
+    <text x="668" y="578" class="module-summary">在「我的文件」和「共享空间」按权限引用资料、保存产物</text>
+  </g>
+</svg>

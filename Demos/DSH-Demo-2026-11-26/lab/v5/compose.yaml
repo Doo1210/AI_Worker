@@ -1,0 +1,88 @@
+# V5 拓扑：core 网络放网关与企业服务（网关对宿主机发布端口）；
+# 每个租户一张 internal 网络（无外网出口），只有网关、企业服务与该租户容器接入。
+# V8：intranet-a 模拟 tenant-a 的客户内网，只有 tenant-a 的出口代理 egress-a 同时接入两边；
+# 租户容器不接入客户内网，用户 Host 只能经出口代理访问。
+name: wanwu-v5
+
+x-image: &image
+  build: { context: .., dockerfile: v5/Dockerfile }
+  image: wanwu-v5:dev
+
+services:
+  enterprise:
+    <<: *image
+    command: ["node", "enterprise/service.js"]
+    environment:
+      ENTERPRISE_PORT: "7200"
+      ENTERPRISE_SIGNING_KEY: ${SIGNING_KEY:?}
+      ENTERPRISE_ADMIN_KEY: ${ADMIN_KEY:?}
+      FIXTURE_LOAD_USERS: ${LOAD_USERS:-0}
+    networks: [core, tenant-a, tenant-b]
+    ports: ["127.0.0.1:${ENTERPRISE_PUBLISH:-17200}:7200"]
+
+  gateway:
+    <<: *image
+    command: ["node", "gateway/gateway.js"]
+    environment:
+      GATEWAY_PORT: "7000"
+      GATEWAY_INTERNAL_URL: http://gateway:7000
+      GATEWAY_SIGNING_KEY: ${SIGNING_KEY:?}
+      ENTERPRISE_URL: http://enterprise:7200
+      ENTERPRISE_ADMIN_KEY: ${ADMIN_KEY:?}
+      SCHEDULER_KEY: ${SCHEDULER_KEY:?}
+      TENANT_SCHEDULERS: '{"tenant-a":"http://tenant-a:7100","tenant-b":"http://tenant-b:7100"}'
+      FIXTURE_LOAD_USERS: ${LOAD_USERS:-0}
+      TENANT_EGRESS: '{"tenant-a":{"proxy":"egress-a:3128","key":"${EGRESS_KEY:?}"}}'
+    networks: [core, tenant-a, tenant-b]
+    ports: ["127.0.0.1:${GATEWAY_PUBLISH:-17000}:7000"]
+    depends_on: [enterprise, tenant-a, tenant-b]
+
+  tenant-a: &tenant
+    <<: *image
+    hostname: tenant-a
+    command: ["node", "tenant/scheduler.js"]
+    environment: &tenant-env
+      TENANT_ID: tenant-a
+      SCHEDULER_KEY: ${SCHEDULER_KEY:?}
+      EXTRA_BUNDLES: '{"rogue-plugin":"/app/plugins/rogue"}'
+      MAX_HOSTS: ${MAX_HOSTS:-0}
+      IDLE_SECONDS: ${IDLE_SECONDS:-0}
+    networks: [tenant-a]
+    # V7 经环境变量放大：TENANT_MEM、TENANT_PIDS。
+    mem_limit: ${TENANT_MEM:-2g}
+    pids_limit: ${TENANT_PIDS:-512}
+
+  tenant-b:
+    <<: *tenant
+    hostname: tenant-b
+    environment:
+      <<: *tenant-env
+      TENANT_ID: tenant-b
+    networks: [tenant-b]
+
+  egress-a:
+    <<: *image
+    command: ["node", "tenant/egress.js"]
+    environment:
+      TENANT_ID: tenant-a
+      EGRESS_KEY: ${EGRESS_KEY:?}
+      GATEWAY_URL: http://gateway:7000
+      DENY_HOSTS: gateway,enterprise,tenant-a,egress-a
+      AUTH_CACHE_MS: "1000"
+    networks: [tenant-a, intranet-a]
+
+  # 客户内网：MES 开 8080 与 9090，ERP 开 8080
+  mes:
+    <<: *image
+    command: ["node", "v5/intranet.mjs", "mes", "8080", "9090"]
+    networks: { intranet-a: { aliases: [mes.corp.local] } }
+  erp:
+    <<: *image
+    command: ["node", "v5/intranet.mjs", "erp", "8080"]
+    networks: { intranet-a: { aliases: [erp.corp.local] } }
+
+networks:
+  core: {}
+  tenant-a: { internal: true }
+  tenant-b: { internal: true }
+  intranet-a: { internal: true }

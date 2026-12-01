@@ -2,14 +2,15 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  Activity, ArrowLeft, Bot, Boxes, Calculator, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock, CodeXml,
+  ArrowLeft, Bot, Boxes, Calculator, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock, CodeXml,
   FileSearch, FolderOpen, History, LayoutDashboard, LayoutGrid, LibraryBig, ListChecks, Menu,
-  Package, PanelsTopLeft, PenTool, Plug, Plus, Puzzle, Settings2, ShieldCheck, Ship, UsersRound, X,
+  Package, PanelsTopLeft, PenTool, Plug, Plus, Puzzle, Settings2, ShieldCheck, Ship, Sparkles, UsersRound, X,
 } from 'lucide-vue-next'
 import EmployeesSidebar from '@/components/EmployeesSidebar.vue'
 import EmployeeRecentContacts from '@/components/EmployeeRecentContacts.vue'
 import ConversationHistory from '@/components/ConversationHistory.vue'
 import { adminCatalogs } from '@/adminCatalogs'
+import { adminRunMenus } from '@/adminRunRoutes'
 import { capabilityExtensionDirectories } from '@/assetAccess'
 import { assetNavigationItems, capabilityExtensionIcons, capabilityExtensionLocation, resourceLibraryLocation, resourceTypeFromQuery } from '@/resourceNavigation'
 import { useAssetAccessStore } from '@/stores/assetAccess'
@@ -49,12 +50,12 @@ const lastPortalPage = reactive<Record<PortalTab, string>>({
 const adminNavigation = [
   { id: 'overview', name: '运行监管', items: [
     { name: '运行总览', path: '/admin/overview', icon: LayoutDashboard, route: 'admin-overview' },
-    { name: '助理与工作台运行', path: '/admin/activity', icon: Activity, route: 'admin-activity' },
     { name: '用量与费用', path: '/admin/usage', icon: Calculator, route: 'admin-usage' },
     { name: 'AI 员工运行', path: '/admin/runs', icon: Bot, route: 'admin-scenario-runs' },
   ] },
   { id: 'capabilities', name: '能力与资源', items: [
     { name: adminCatalogs['admin-workbenches'].title, path: '/admin/workbenches', icon: LayoutGrid, route: 'admin-workbenches' },
+    { name: adminCatalogs['admin-assistants'].title, path: '/admin/assistants', icon: Sparkles, route: 'admin-assistants' },
     { name: adminCatalogs['admin-employees'].title, path: '/admin/employees', icon: Bot, route: 'admin-employees' },
     { name: adminCatalogs['admin-resources'].title, path: '/admin/resources', icon: Boxes, route: 'admin-resources' },
     { name: '资产申请', path: '/admin/asset-requests', icon: ClipboardList, route: 'admin-asset-requests' },
@@ -116,6 +117,7 @@ const workbenchIcons: Record<string, typeof LayoutGrid> = {
 
 function isAdminItemActive(path: string) {
   return route.path === path || route.path.startsWith(`${path}/`)
+    || (path === '/admin/overview' && (route.name === adminRunMenus.assistant.route || route.name === adminRunMenus.workbench.route))
 }
 
 function updateViewport(event: MediaQueryListEvent) {

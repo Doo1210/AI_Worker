@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>万悟智能体门户</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --line: #e3e6eb; --text: #1d2330; --muted: #677085; --soft: #f0f2f5;
+  --accent: #2f5bd3; --accent-soft: #e8eefc; --ok: #1f8a4c; --ok-soft: #e4f4ea; --bad: #c2362f; --bad-soft: #fbe8e6;
+  --warn: #a86400; --warn-soft: #fbf0dc; --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14171c; --panel: #1c2027; --line: #2c323c; --text: #e6e9ef; --muted: #98a1b3; --soft: #232831;
+    --accent: #7ea0ff; --accent-soft: #1f2a44; --ok: #5fcf8e; --ok-soft: #173326; --bad: #ff8a80; --bad-soft: #3a1f1d;
+    --warn: #f0b45a; --warn-soft: #372a14;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+header { padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+header h1 { margin: 0; font-size: 17px; }
+header .who { color: var(--muted); font-size: 13px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+main { padding: 16px 24px 48px; max-width: 1280px; margin: 0 auto; }
+@media (max-width: 720px) { main, header { padding-left: 16px; padding-right: 16px; } }
+nav.tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 14px; }
+nav.tabs button { border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 7px 14px; border-radius: 8px; cursor: pointer; font: inherit; }
+nav.tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+.panel h2 { margin: 0 0 10px; font-size: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hint { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+.hint ol { margin: 4px 0 0; padding-left: 20px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 1000px) { .two { grid-template-columns: 1fr; } }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--panel); display: flex; flex-direction: column; gap: 6px; }
+.chip { font-size: 11px; padding: 1px 7px; border-radius: 10px; background: var(--soft); color: var(--muted); border: 1px solid var(--line); white-space: nowrap; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.chip.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.chip.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.chip.accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+button.btn, a.btn { border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 5px 12px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13px; text-decoration: none; display: inline-block; }
+button.btn:hover, a.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn.big { padding: 10px 18px; font-size: 15px; }
+.btn.danger { color: var(--bad); }
+button.btn:disabled { opacity: .5; cursor: progress; }
+select, input[type=text], input[type=number], textarea { font: inherit; font-size: 13px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); min-width: 0; }
+textarea { width: 100%; min-height: 70px; resize: vertical; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.scroll { overflow-x: auto; }
+.result { font-family: var(--mono); font-size: 12px; background: var(--soft); border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto; }
+.result.ok { border-left: 3px solid var(--ok); }
+.result.bad { border-left: 3px solid var(--bad); }
+.answer { background: var(--soft); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; line-height: 1.7; }
+.step { font-size: 12px; font-family: var(--mono); padding: 2px 0; }
+.login { max-width: 980px; margin: 32px auto; }
+.login h2 { font-size: 20px; margin: 0 0 6px; }
+.tenant-title { margin: 18px 0 8px; font-weight: 600; color: var(--muted); }
+</style>
+</head>
+<body>
+<p style="padding: 12px 24px"><a href="/workbench/">进入个人助理工作台</a></p>
+<header>
+  <h1>万悟智能体门户 <span class="muted small">Agent 原型 · 真实模型 · DSH 插件生态</span></h1>
+  <div class="who" id="who"></div>
+</header>
+<main id="app"><div class="muted">加载中…</div></main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function api(method, path, body) {
+  const res = await fetch(path, { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  return { status: res.status, body: await res.json().catch(() => ({})) };
+}
+const TENANT = { 'tenant-a': '云川集团', 'tenant-b': '星海制造', platform: '万悟平台' };
+const REVIEW = { pending: ['待审核', 'warn'], approved: ['已批准', 'ok'], rejected: ['已驳回', 'bad'] };
+const ROLE = { viewer: '查看', editor: '编辑', 'org-admin': '组织管理员' };
+const SEVERITY = { critical: ['严重', 'bad'], high: ['高危', 'bad'], medium: ['中', 'warn'], low: ['低', ''] };
+const TASK = { scheduled: ['待执行', 'accent'], running: ['执行中', 'warn'], succeeded: ['成功', 'ok'], failed: ['失败', 'bad'], timeout: ['超时', 'bad'], cancelled: ['已取消', ''] };
+const zh = text => (typeof text === 'string' ? text : text?.zh ?? text?.en ?? '');
+const fmt = n => Number(n ?? 0).toLocaleString();
+const state = { me: null, tab: null, data: {}, busy: false };
+
+// ---------- 登录 ----------
+async function showLogin() {
+  $('#who').innerHTML = '';
+  const { body: users } = await api('GET', '/login-options');
+  const groups = {};
+  for (const u of users) (groups[u.tenantId] ??= []).push(u);
+  $('#app').innerHTML = `<div class="login">
+    <h2>选择演示账号登录</h2>
+    <div class="muted">代替企业 SSO。登录后，平台在该用户所属租户的容器里为他单独拉起一个 DSH Host（独立系统 uid），智能体使用真实模型，模型 Key 只在平台模型网关。</div>
+    ${Object.entries(groups).map(([tenantId, list]) => `<div class="tenant-title">${TENANT[tenantId] ?? tenantId}</div>
+      <div class="grid">${list.map(u => `<div class="card">
+        <div class="row"><b>${esc(u.name)}</b><span class="muted mono small">${u.id}</span>
+          ${u.platformAdmin ? '<span class="chip accent">平台管理员</span>' : ''}${u.tenantAdmin ? '<span class="chip accent">租户管理员</span>' : ''}</div>
+        <div class="row"><select data-org="${u.id}">${u.memberships.map(m => `<option value="${m.orgId}">${esc(m.orgName)}（${m.role}）</option>`).join('')}</select>
+          <button class="btn primary" data-login="${u.id}">登录</button></div></div>`).join('')}</div>`).join('')}
+  </div>`;
+}
+
+// ---------- 主界面 ----------
+function tabsFor(me) {
+  const tabs = [];
+  if (me.hasRuntime) tabs.push(['agent', '我的智能体'], ['tasks', '离线任务']);
+  if (me.tenantAdmin && me.hasRuntime) tabs.push(['tenant', '租户插件与内网']);
+  if (me.platformAdmin) tabs.push(['review', '插件审核'], ['usage', '平台用量']);
+  return tabs;
+}
+async function showMain() {
+  const me = state.me;
+  const org = me.memberships.find(m => m.orgId === me.orgId);
+  $('#who').innerHTML = `<b>${esc(me.name)}</b><span>${TENANT[me.tenantId] ?? me.tenantId} · ${esc(me.orgId)}${org ? `（${ROLE[org.role] ?? org.role}）` : ''}</span>
+    ${me.platformAdmin ? '<span class="chip accent">平台管理员</span>' : ''}${me.tenantAdmin ? '<span class="chip accent">租户管理员</span>' : ''}
+    <button class="btn" data-act="logout">退出</button>`;
+  const tabs = tabsFor(me);
+  state.tab = tabs.some(([id]) => id === state.tab) ? state.tab : tabs[0][0];
+  await load(state.tab);
+  render();
+}
+function render() {
+  const tabs = tabsFor(state.me);
+  $('#app').innerHTML = `<nav class="tabs">${tabs.map(([id, label]) => `<button class="${id === state.tab ? 'on' : ''}" data-tab="${id}">${label}</button>`).join('')}</nav>
+    <section>${views[state.tab]()}</section>`;
+}
+
+async function load(tab) {
+  const d = state.data;
+  if (tab === 'agent') {
+    const [plugins, market, usage] = await Promise.all([api('GET', '/api/my/plugins'), api('GET', '/api/my/market'), api('GET', '/api/my/usage')]);
+    const host = await api('GET', '/api/host');
+    Object.assign(d, { plugins: plugins.status === 200 ? plugins.body : [], pluginsError: plugins.status === 200 ? null : plugins.body, market: market.body, myUsage: usage.body,
+      pruned: host.body.prunedPlugins ?? [] });
+  }
+  if (tab === 'tasks') d.tasks = (await api('GET', '/api/tasks')).body;
+  if (tab === 'tenant') {
+    const [plugins, egress, usage] = await Promise.all([api('GET', '/api/tenant/plugins'), api('GET', '/api/tenant/egress'), api('GET', '/api/tenant/usage')]);
+    Object.assign(d, { tenantPlugins: plugins.body, egress: egress.body, tenantUsage: usage.body });
+    d.allowDraft = null;
+  }
+  if (tab === 'review') {
+    const [catalog, audit] = await Promise.all([api('GET', '/api/platform/catalog'), api('GET', '/api/platform/audit')]);
+    Object.assign(d, { catalog: catalog.body, platformAudit: audit.body });
+  }
+  if (tab === 'usage') d.platformUsage = (await api('GET', '/api/platform/usage')).body;
+}
+
+const box = r => r ? `<div class="result ${r.ok ? 'ok' : 'bad'}">${esc(r.text)}</div>` : '';
+const usageTable = usage => `<table><tr><th>租户</th><th>用户</th><th>请求</th><th>输入 tokens</th><th>缓存命中</th><th>输出 tokens</th><th>其中离线任务</th></tr>
+  ${(usage?.totals ?? []).map(t => `<tr><td>${TENANT[t.tenantId] ?? t.tenantId}</td><td>${esc(t.userId)}</td><td>${t.requests}</td><td>${fmt(t.inputTokens)}</td><td>${fmt(t.cacheReadTokens)}</td><td>${fmt(t.outputTokens)}</td><td>${t.delegated}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">暂无调用</td></tr>'}</table>`;
+
+const views = {};
+views.agent = () => {
+  const d = state.data;
+  const installed = new Map((d.plugins ?? []).map(p => [p.name, p]));
+  const market = d.market?.plugins ?? [];
+  const run = d.run;
+  return `
+  <div class="panel"><h2>我的智能体</h2>
+    <div class="row" style="gap:16px; align-items:flex-start">
+      <a class="btn primary big" href="/agent" target="_blank" rel="noopener">进入我的智能体（DSH Web）↗</a>
+      <div class="muted small" style="flex:1; min-width:260px">在本人的 DSH Web 里与真实模型对话。智能体能用哪些企业工具，取决于你装了哪些插件：侧栏 <b>Plugins → Discover</b> 显示本租户的企业插件市场（只含平台审核通过、租户管理员启用的插件），也可以在下方直接安装。企业数据的可见范围仍由企业服务按你的组织与角色判定。</div>
+    </div>
+  </div>
+  <div class="two">
+    <div class="panel"><h2>本租户插件市场 <span class="muted small">${esc(zh(d.market?.title))} · 按你在当前组织的角色「${ROLE[state.me.role] ?? state.me.role}」</span></h2>
+      ${d.pruned?.length ? `<div class="result bad" style="margin-bottom:8px">当前角色不再允许，以下插件已在拉起 Host 时卸载：${esc(d.pruned.join('、'))}</div>` : ''}
+      ${market.length ? `<table><tr><th>插件</th><th>版本</th><th></th></tr>${market.map(p => {
+        const has = installed.get(p.name);
+        const latest = p.versions[0].version;
+        return `<tr><td><b>${esc(zh(p.title))}</b> <span class="mono muted">${p.name}</span> <span class="chip ${p.metadata?.keywords?.includes('third-party') ? 'warn' : ''}">${esc(p.author ?? '')}</span><div class="small muted" style="white-space:pre-wrap">${esc(zh(p.description))}</div></td>
+          <td class="mono">${p.versions.map(v => v.version).join(', ')}</td>
+          <td style="white-space:nowrap">${has ? `<span class="chip ok">已安装 ${esc(has.version ?? '')}</span>` : `<button class="btn primary" data-act="install" data-spec="${p.name}@${latest}">安装 ${latest}</button>`}</td></tr>`;
+      }).join('')}</table>` : '<div class="muted">本租户尚未启用任何插件（租户管理员在"租户插件与内网"中启用）。</div>'}
+    </div>
+    <div class="panel"><h2>已安装插件 <span class="muted small">来自本人 Host 的 DSH 插件管理器</span> <button class="btn" data-act="refresh">刷新</button></h2>
+      ${d.pluginsError ? box({ ok: false, text: JSON.stringify(d.pluginsError) }) : ''}
+      <table><tr><th>插件包</th><th>版本</th><th>状态</th><th></th></tr>
+      ${(d.plugins ?? []).filter(p => /^@(wanwu|qingkong)\//.test(p.name)).map(p => `<tr><td class="mono">${p.name}</td><td class="mono">${esc(p.version ?? '')}</td>
+        <td>${p.enabled ? '<span class="chip ok">启用</span>' : '<span class="chip">停用</span>'}${p.error ? ` <span class="chip bad" title="${esc(JSON.stringify(p.error))}">加载失败</span>` : ''}</td>
+        <td style="white-space:nowrap"><button class="btn" data-act="toggle" data-name="${p.name}" data-on="${p.enabled ? '0' : '1'}">${p.enabled ? '停用' : '启用'}</button>
+          <button class="btn danger" data-act="remove" data-name="${p.name}">卸载</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">还没有安装企业插件</td></tr>'}
+      </table>
+      <div class="small muted" style="margin-top:6px">平台基础包（DSH、Web、插件市场、企业运行时）不在此列。"设备运行数据"依赖"设备台账"提供的服务：只装前者或停用后者时，它的工具不会出现。</div>
+      ${box(d.pluginResult)}
+    </div>
+  </div>
+  <div class="panel"><h2>快速提问 <span class="muted small">以 headless 档位在你的 uid 下运行一次真实 Agent，与 DSH Web 共用已安装插件</span></h2>
+    <textarea id="prompt" placeholder="例如：我能看到哪些设备？一号产线注塑机最近 24 小时温度有没有超过阈值？">${esc(d.prompt ?? '')}</textarea>
+    <div class="row" style="margin-top:6px"><button class="btn primary" data-act="run">运行</button>
+      ${['我能看到哪些设备？挑一台运行中的设备，查最近 24 小时温度并判断是否超阈值。', '查一下 MES 里正在生产的工单，并结合对应设备最近的产量给出简短判断。', '列出我能看到的企业知识资源，读一下集团安全制度。']
+        .map(p => `<button class="btn" data-act="preset" data-prompt="${esc(p)}">${esc(p.slice(0, 16))}…</button>`).join('')}</div>
+    ${run ? `<div style="margin-top:10px">${run.error ? box({ ok: false, text: run.error }) : `
+      <div class="small muted">工具调用：</div>${run.events.filter(e => e.type === 'tool_call' || e.type === 'tool_result').map(e => e.type === 'tool_call'
+        ? `<div class="step">→ ${esc(e.tool)} ${esc(JSON.stringify(e.input))}</div>`
+        : `<div class="step ${e.status === 'error' ? 'muted' : ''}">  ← ${e.status === 'error' ? '<span class="chip bad">错误</span> ' : ''}${esc(String(typeof e.result === 'string' ? e.result : JSON.stringify(e.result)).slice(0, 200))}</div>`).join('') || '<div class="step muted">（未调用工具）</div>'}
+      <div class="small muted" style="margin-top:8px">回答：</div><div class="answer">${esc(run.final ?? '(无)')}</div>`}</div>` : ''}
+  </div>
+  <div class="panel"><h2>我的模型用量 <span class="muted small">由平台模型网关按用户记录</span></h2>${usageTable(d.myUsage)}</div>`;
+};
+
+views.tasks = () => {
+  const d = state.data;
+  return `
+  <div class="hint">离线任务由平台到点为你单独拉起一个 Host，以创建时的组织运行真实 Agent，凭证带任务范围（默认只读）与截止时间，结束即回收。可以创建后直接退出登录。</div>
+  <div class="panel"><h2>创建离线任务</h2>
+    <textarea id="task-prompt" placeholder="例如：汇总一号工厂可见设备最近 24 小时的温度情况，列出超阈值的设备。"></textarea>
+    <div class="row" style="margin-top:6px">延迟 <input type="number" id="task-delay" value="10" min="0" style="width:70px"> 秒
+      范围 <select id="task-scope"><option value="read">只读（默认）</option><option value="write">允许写入</option></select>
+      <button class="btn primary" data-act="task">创建</button></div>
+    ${box(d.taskResult)}
+  </div>
+  <div class="panel"><h2>我的任务 <button class="btn" data-act="refresh">刷新</button></h2>
+    <div class="scroll"><table><tr><th>创建时间</th><th>状态</th><th>范围</th><th>内容</th><th>结果</th><th></th></tr>
+    ${(d.tasks ?? []).slice().reverse().map(t => { const [label, cls] = TASK[t.status] ?? [t.status, '']; const r = t.results[0]; return `<tr>
+      <td class="mono">${new Date(t.runAt).toLocaleTimeString()}</td><td><span class="chip ${cls}">${label}</span></td><td>${t.scope === 'write' ? '允许写入' : '只读'}</td>
+      <td class="small">${esc(t.prompt ?? t.steps.map(s => s.name).join('、'))}</td>
+      <td class="small">${r ? (r.error ? `<span class="chip bad">${esc(r.error.slice(0, 120))}</span>` : `${r.value?.toolCalls ? `<div class="muted mono">${esc(r.value.toolCalls.join(' → '))}</div>` : ''}<div class="answer" style="padding:6px 8px">${esc(r.value?.final ?? JSON.stringify(r.value).slice(0, 300))}</div>`) : (t.error ? esc(t.error) : '')}</td>
+      <td>${['scheduled', 'running'].includes(t.status) ? `<button class="btn danger" data-act="cancel" data-task="${t.taskId}">取消</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">暂无任务</td></tr>'}</table></div></div>`;
+};
+
+views.tenant = () => {
+  const d = state.data;
+  const enabled = d.tenantPlugins?.plugins ?? {};
+  const catalog = d.tenantPlugins?.catalog ?? [];
+  const allow = d.allowDraft ?? d.egress?.allow ?? [];
+  return `
+  <div class="hint">本页按<b>组织角色</b>决定本租户的用户能在插件市场里看到并安装哪些插件（用户的角色取其当前所在组织中的角色）。只能启用平台已审核通过的插件；被依赖的插件会对相同角色自动启用。用户 Host 只能从"本租户×本角色"的仓库入口安装；用户失去角色后，下次拉起 Host 时相应插件会被卸载。</div>
+  <div class="panel"><h2>按角色启用插件</h2>
+    <table><tr><th>插件</th><th>发布方</th><th>已批准版本</th><th>依赖</th>${Object.values(ROLE).map(r => `<th>${r}</th>`).join('')}</tr>
+    ${catalog.map(p => { const ok = p.versions.filter(v => v.review.state === 'approved'); const deps = [...new Set(ok.flatMap(v => v.dependencies))]; const roles = enabled[p.name] ?? []; return `<tr>
+      <td><b>${esc(zh(p.title))}</b> <span class="mono muted">${p.name}</span><div class="small muted">${esc(zh(p.description))}</div></td>
+      <td><span class="chip ${p.publisher.type === 'third-party' ? 'warn' : ''}">${esc(p.publisher.name)}</span></td>
+      <td class="mono">${ok.map(v => v.version).join(', ') || '<span class="muted">无（待平台审核）</span>'}</td><td class="mono small">${deps.join(', ')}</td>
+      ${Object.keys(ROLE).map(r => `<td><input type="checkbox" data-enable="${p.name}" data-role="${r}" ${roles.includes(r) ? 'checked' : ''} ${ok.length ? '' : 'disabled'}></td>`).join('')}</tr>`; }).join('')}</table>
+    <div class="row" style="margin-top:8px"><button class="btn primary" data-act="enable">保存</button></div>
+    ${box(d.enableResult)}
+  </div>
+  <div class="two">
+    <div class="panel"><h2>内网白名单 <span class="muted small">${d.egress?.updatedBy ? `最近由 ${esc(d.egress.updatedBy)} 修改` : '默认为空，全部拒绝'}</span></h2>
+      ${state.me.tenantId === 'tenant-a' ? '' : '<div class="muted small">本租户未配置出口代理。</div>'}
+      <table><tr><th>主机 / 网段</th><th>端口</th><th></th></tr>
+      ${allow.map((e, i) => `<tr><td><input type="text" data-host="${i}" value="${esc(e.host)}"></td><td><input type="text" data-ports="${i}" value="${esc(e.ports.join(','))}" style="width:90px"></td><td><button class="btn danger" data-act="allow-del" data-i="${i}">删除</button></td></tr>`).join('')}</table>
+      <div class="row" style="margin-top:8px"><button class="btn" data-act="allow-add">添加</button><button class="btn" data-act="allow-mes">添加 MES（mes.corp.local:8080）</button><button class="btn primary" data-act="allow-save">保存</button></div>
+      ${box(d.allowResult)}
+    </div>
+    <div class="panel"><h2>本租户模型用量</h2>${usageTable(d.tenantUsage)}</div>
+  </div>`;
+};
+
+views.review = () => {
+  const d = state.data;
+  return `
+  <div class="hint">平台与第三方开发者把新版本发布到平台私有仓库后，平台自动做<b>依赖扫描</b>（已知恶意或有漏洞的依赖、安装脚本、平台仓库不提供的外部依赖等，不做源码审查）。有严重或高危问题的版本不能批准；其他问题提示审核人。只有批准的版本才可能被租户启用并分发。</div>
+  <div class="panel"><h2>插件版本 <button class="btn" data-act="refresh">刷新</button></h2>
+    ${box(d.reviewResult)}
+    <table><tr><th>插件</th><th>版本</th><th>依赖</th><th>依赖扫描</th><th>只读工具声明</th><th>审核</th><th></th></tr>
+    ${(d.catalog ?? []).flatMap(p => p.versions.map((v, i) => { const [label, cls] = REVIEW[v.review.state]; return `<tr>
+      <td>${i === 0 ? `<b>${esc(zh(p.title))}</b><div class="mono muted">${p.name}</div><span class="chip ${p.publisher.type === 'third-party' ? 'warn' : ''}">${esc(p.publisher.name)}${p.publisher.type === 'third-party' ? ' · 第三方' : ''}</span>` : ''}</td>
+      <td class="mono">${v.version}<div class="small muted">${esc((v.publishedAt ?? '').slice(5, 16).replace('T', ' '))}</div></td><td class="mono small">${v.dependencies.join(', ')}</td>
+      <td class="small">${v.scan.findings.length ? v.scan.findings.map(f => `<div><span class="chip ${SEVERITY[f.severity][1]}">${SEVERITY[f.severity][0]}</span> ${esc(f.detail)}</div>`).join('') : '<span class="chip ok">未发现问题</span>'}</td>
+      <td class="mono small">${v.readOnlyTools.join(', ')}</td>
+      <td><span class="chip ${cls}">${label}</span>${v.review.by ? `<div class="small muted">${esc(v.review.by)}</div>` : ''}</td>
+      <td style="white-space:nowrap">${v.review.state !== 'approved' ? `<button class="btn primary" data-act="review" data-name="${p.name}" data-version="${v.version}" data-decision="approved" ${v.scan.blocked ? 'disabled title="依赖扫描未通过"' : ''}>批准</button>` : ''}
+        ${v.review.state !== 'rejected' ? `<button class="btn danger" data-act="review" data-name="${p.name}" data-version="${v.version}" data-decision="rejected">驳回</button>` : ''}</td></tr>`; })).join('')}</table>
+  </div>
+  <div class="panel"><h2>插件平台审计 <span class="muted small">审核、租户启用、仓库入口访问</span></h2>
+    <div class="scroll"><table><tr><th>时间</th><th>类型</th><th>租户</th><th>内容</th><th>结果</th></tr>
+    ${(d.platformAudit ?? []).slice(0, 60).map(r => `<tr><td class="mono">${esc(r.at.slice(11, 19))}</td><td>${esc(r.kind)}</td><td>${esc(r.tenantId ?? '')}</td>
+      <td class="mono small">${esc(r.path ? `${r.role ?? ''} ${r.path}` : (r.name ? `${r.name}@${r.version}` : Object.entries(r.enabled ?? {}).map(([n, roles]) => `${n}:${roles.join('/')}`).join(', ')))}</td>
+      <td><span class="chip ${/NOT|UNAUTH|rejected/.test(r.result ?? r.decision ?? '') ? 'bad' : 'ok'}">${esc(r.result ?? r.decision ?? r.by ?? '')}</span></td></tr>`).join('')}</table></div>
+  </div>`;
+};
+
+views.usage = () => `<div class="hint">模型 Key 只在平台模型网关。每个用户 Host 拿到的是代表本 Host 的模型凭证，网关核验后换成真实 Key 转发，并按平台用户记录用量；Host 回收后凭证立即失效。</div>
+  <div class="panel"><h2>全平台模型用量 <button class="btn" data-act="refresh">刷新</button></h2>${usageTable(state.data.platformUsage)}</div>
+  <div class="panel"><h2>最近请求</h2><div class="scroll"><table><tr><th>时间</th><th>租户</th><th>用户</th><th>状态</th><th>耗时</th><th>输入</th><th>输出</th><th>离线任务</th></tr>
+  ${(state.data.platformUsage?.recent ?? []).map(r => `<tr><td class="mono">${esc(r.at.slice(11, 19))}</td><td>${TENANT[r.tenantId] ?? r.tenantId}</td><td>${esc(r.userId)}</td>
+    <td><span class="chip ${r.status === 200 ? 'ok' : 'bad'}">${r.status}</span></td><td class="mono">${r.ms ?? ''} ms</td><td class="mono">${fmt(r.inputTokens)}</td><td class="mono">${fmt(r.outputTokens)}</td>
+    <td class="mono small">${esc(r.delegation?.task?.slice(0, 8) ?? '')}</td></tr>`).join('')}</table></div></div>`;
+
+// ---------- 操作 ----------
+function collectAllow() {
+  const rows = state.data.allowDraft ?? state.data.egress?.allow ?? [];
+  state.data.allowDraft = rows.map((r, i) => ({
+    host: document.querySelector(`[data-host="${i}"]`)?.value.trim() ?? r.host,
+    ports: (document.querySelector(`[data-ports="${i}"]`)?.value ?? r.ports.join(',')).split(',').map(p => p.trim()).filter(Boolean).map(Number),
+  }));
+}
+const summarize = res => res.status < 300 ? { ok: true, text: JSON.stringify(res.body, null, 2) } : { ok: false, text: `HTTP ${res.status} ${res.body.code ?? ''} ${res.body.message ?? ''}` };
+const pluginOp = async body => {
+  const res = await api('POST', '/api/my/plugins', body);
+  const r = res.body;
+  state.data.pluginResult = res.status === 200
+    ? { ok: !r.error && r.application !== 'failed', text: `${body.op} ${body.spec ?? body.name}：${r.application ?? ''}${r.error ? ` ${JSON.stringify(r.error)}` : ''}${r.application === 'applied' ? '（已生效，DSH Web 中刷新即可看到新工具）' : ''}` }
+    : summarize(res);
+  await load('agent');
+};
+const actions = {
+  async logout() { await api('POST', '/api/logout'); state.me = null; state.data = {}; await showLogin(); },
+  async refresh() { await load(state.tab); },
+  async install(el) { await pluginOp({ op: 'install', spec: el.dataset.spec }); },
+  async toggle(el) { await pluginOp({ op: 'enable', name: el.dataset.name, enabled: el.dataset.on === '1' }); },
+  async remove(el) { await pluginOp({ op: 'remove', name: el.dataset.name }); },
+  preset(el) { state.data.prompt = el.dataset.prompt; },
+  async run() {
+    const prompt = $('#prompt').value.trim();
+    if (!prompt) return;
+    state.data.prompt = prompt;
+    const res = await api('POST', '/api/my/run', { prompt });
+    state.data.run = res.status === 200 ? res.body : { error: summarize(res).text };
+    state.data.myUsage = (await api('GET', '/api/my/usage')).body;
+  },
+  async task() {
+    const prompt = $('#task-prompt').value.trim();
+    if (!prompt) return;
+    const res = await api('POST', '/api/tasks', { prompt, delaySeconds: Number($('#task-delay').value), scope: $('#task-scope').value });
+    state.data.taskResult = res.status === 201 ? { ok: true, text: `已创建，将于 ${new Date(res.body.runAt).toLocaleTimeString()} 执行` } : summarize(res);
+    await load('tasks');
+  },
+  async cancel(el) { await api('DELETE', `/api/tasks/${el.dataset.task}`); await load('tasks'); },
+  async enable() {
+    const plugins = {};
+    for (const input of document.querySelectorAll('[data-enable]')) {
+      plugins[input.dataset.enable] ??= [];
+      if (input.checked) plugins[input.dataset.enable].push(input.dataset.role);
+    }
+    const res = await api('PUT', '/api/tenant/plugins', { plugins });
+    state.data.enableResult = res.status === 200
+      ? { ok: true, text: `${Object.entries(res.body.plugins).map(([name, roles]) => `${name}：${roles.map(r => ROLE[r]).join('、')}`).join('\n') || '未启用任何插件'}${res.body.addedDependencies.length ? `\n依赖随附（角色同依赖方）：${res.body.addedDependencies.join('、')}` : ''}` }
+      : summarize(res);
+    const keep = state.data.enableResult;
+    await load('tenant');
+    state.data.enableResult = keep;
+  },
+  'allow-add'() { collectAllow(); state.data.allowDraft.push({ host: '', ports: [] }); },
+  'allow-mes'() { collectAllow(); state.data.allowDraft.push({ host: 'mes.corp.local', ports: [8080] }); },
+  'allow-del'(el) { collectAllow(); state.data.allowDraft.splice(Number(el.dataset.i), 1); },
+  async 'allow-save'() {
+    collectAllow();
+    const res = await api('PUT', '/api/tenant/egress', { allow: state.data.allowDraft });
+    state.data.allowResult = res.status === 200 ? { ok: true, text: `已保存 ${res.body.allow.length} 条，出口代理约 1 秒内生效` } : summarize(res);
+    if (res.status === 200) { state.data.egress = res.body; state.data.allowDraft = null; }
+  },
+  async review(el) {
+    const res = await api('POST', '/api/platform/review', { name: el.dataset.name, version: el.dataset.version, decision: el.dataset.decision });
+    await load('review');
+    state.data.reviewResult = res.status === 200 ? null : summarize(res);
+  },
+};
+
+document.addEventListener('click', async event => {
+  const login = event.target.closest('[data-login]');
+  if (login) {
+    const userId = login.dataset.login;
+    const res = await api('POST', '/login', { userId, orgId: document.querySelector(`[data-org="${userId}"]`).value });
+    if (res.status === 200) { state.me = (await api('GET', '/api/me')).body; await showMain(); }
+    return;
+  }
+  const tab = event.target.closest('[data-tab]');
+  if (tab) { state.tab = tab.dataset.tab; await load(state.tab); render(); return; }
+  const el = event.target.closest('[data-act]');
+  if (!el || !actions[el.dataset.act] || state.busy) return;
+  state.busy = true;
+  const label = el.textContent;
+  document.querySelectorAll('button.btn').forEach(b => { b.disabled = true; });
+  el.textContent = el.dataset.act === 'run' ? 'Agent 运行中…' : '处理中…';
+  try { await actions[el.dataset.act](el); } catch (error) { alert(error.message); }
+  finally { state.busy = false; el.textContent = label; if (state.me) render(); }
+});
+
+(async () => {
+  const me = await api('GET', '/api/me');
+  if (me.status === 200) { state.me = me.body; await showMain(); } else await showLogin();
+  setInterval(async () => { if (state.me && state.tab === 'tasks' && !state.busy) { await load('tasks'); render(); } }, 4000);
+})();
+</script>
+</body>
+</html>

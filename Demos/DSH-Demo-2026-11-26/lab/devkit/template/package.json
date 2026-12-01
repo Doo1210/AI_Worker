@@ -1,0 +1,54 @@
+{
+  "name": "{{name}}",
+  "version": "0.1.0",
+  "description": "{{titleEn}}",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "UNLICENSED",
+  "author": "{{publisherName}}",
+  "files": ["lib", "locale", "cordis.patch.yml"],
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "engines": { "dsh": ">=0.2.2-rc.1 <0.3.0" },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": { "patch": "./cordis.patch.yml" }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": { "optional": true },
+    "@deepseek-ai/dsh-tools": { "optional": true }
+  },
+  "devDependencies": {
+    "@wanwu/plugin-devkit": "{{devkitVersion}}",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.mjs",
+    "check": "wanwu-plugin check",
+    "dev": "wanwu-plugin dev"
+  },
+  "wanwu": {
+    "category": "knowledge",
+    "title": { "zh": "{{titleZh}}", "en": "{{titleEn}}" },
+    "description": {
+      "zh": "列出当前组织可见的企业资源，并可更新资源正文（模板示例，请改为实际功能）。",
+      "en": "Lists enterprise resources visible in the current organization and updates resource content (template example)."
+    },
+    "publisher": { "name": "{{publisherName}}", "type": "{{publisherType}}" },
+    "capabilities": {
+      "tools": [
+        { "name": "{{prefix}}_list", "access": "read", "title": { "zh": "列出企业资源" }, "scopes": ["shared"] },
+        { "name": "{{prefix}}_update", "access": "write", "title": { "zh": "更新企业资源" }, "scopes": ["shared"] }
+      ],
+      "services": { "injects": ["tools", "wanwuEnterprise"] }
+    }
+  }
+}

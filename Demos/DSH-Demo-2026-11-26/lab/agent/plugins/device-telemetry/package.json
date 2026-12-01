@@ -1,0 +1,65 @@
+{
+  "name": "@wanwu/device-telemetry",
+  "version": "1.0.0",
+  "description": "Wanwu device telemetry",
+  "type": "module",
+  "main": "lib/index.js",
+  "license": "UNLICENSED",
+  "author": "万悟平台",
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml"
+  ],
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
+  },
+  "wanwu": {
+    "category": "device",
+    "title": {
+      "en": "Device telemetry",
+      "zh": "设备运行数据"
+    },
+    "description": {
+      "en": "Query device temperature, vibration and output with statistics. Requires the device registry service.",
+      "zh": "查询设备的温度、振动、产量等运行数据并给出统计。依赖“设备台账”提供的设备服务。"
+    },
+    "publisher": {
+      "name": "万悟平台",
+      "type": "platform"
+    },
+    "readOnlyTools": [
+      "wanwu_device_telemetry"
+    ]
+  },
+  "publishConfig": {
+    "registry": "http://registry:4873/"
+  },
+  "dependencies": {
+    "@wanwu/device": "^1.0.0"
+  }
+}

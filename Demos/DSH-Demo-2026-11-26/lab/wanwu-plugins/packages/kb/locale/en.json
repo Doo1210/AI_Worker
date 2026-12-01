@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Wanwu knowledge search",
+    "description": "Search Wanwu knowledge bases visible to the current user, with citations. Migrated from the wanwu-dsh demo."
+  }
+}

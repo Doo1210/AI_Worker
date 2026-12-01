@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "OIDC login",
+    "description": "Login through the customer OIDC / OAuth2 identity provider (code flow with PKCE), linked to the synced directory. Platform control-plane plugin."
+  }
+}

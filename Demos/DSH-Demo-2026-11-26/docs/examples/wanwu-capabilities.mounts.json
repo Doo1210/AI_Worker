@@ -1,0 +1,25 @@
+{
+  "@example/notifications": {
+    "tools": [
+      {
+        "name": "example_notifications_list",
+        "access": "read",
+        "title": { "zh": "列出通知" }
+      }
+    ],
+    "mounts": [
+      {
+        "id": "notifications-panel",
+        "title": { "zh": "通知中心" },
+        "surface": "portal",
+        "slot": "toolbar"
+      },
+      {
+        "id": "notifications-settings",
+        "title": { "zh": "通知设置" },
+        "surface": "portal",
+        "slot": "settings"
+      }
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "LDAP / AD identity source",
+    "description": "Syncs OUs, people and groups from customer LDAP or AD into Wanwu IAM and checks password logins. Platform control-plane plugin."
+  }
+}
