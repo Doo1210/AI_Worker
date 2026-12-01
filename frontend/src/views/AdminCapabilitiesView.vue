@@ -12,6 +12,7 @@ import { isAdminRunLocation } from '@/adminRunRoutes'
 import { isAssetDiscoverable } from '@/assetAccess'
 import { useOrganizationAdminStore, type AdminCapability, type AdminConnection } from '@/stores/organizationAdmin'
 import AdminObjectChanges from '@/components/AdminObjectChanges.vue'
+import AdminAssistantConfiguration from '@/components/AdminAssistantConfiguration.vue'
 import { useUnsavedChanges } from '@/useUnsavedChanges'
 import { usePlatformStore } from '@/stores/platform'
 
@@ -49,6 +50,13 @@ const typeOptions = computed<readonly AdminCapability['type'][]>(() => catalog.v
 const typeFilter = computed(() => typeOptions.value.find(type => type === route.query.type)
   ?? (catalogName.value === 'admin-resources' ? '' : typeOptions.value[0]))
 const selected = computed(() => organization.capabilities.find(item => item.id === route.params.id && typeOptions.value.includes(item.type)))
+const assistant = computed(() => selected.value?.type === '组织助理'
+  ? platform.assistants.find(item => item.scope === 'organization' && item.id === selected.value?.id) : undefined)
+const assistantConfigReturn = computed(() => {
+  const source = route.query.returnTo
+  return catalogName.value === 'admin-resources' && typeof source === 'string' && /^\/admin\/assistants\/[^/?#]+\?/.test(source)
+    && router.resolve(source).query.tab === 'configuration' ? source : undefined
+})
 const isWorkbench = computed(() => selected.value?.type === '工作台')
 const workbench = computed(() => isWorkbench.value ? platform.workbenches.find(item => item.id === selected.value?.id) : undefined)
 const discoverableAsset = computed(() => isWorkbench.value
@@ -99,17 +107,18 @@ const developmentLink = computed(() => {
 })
 
 
-const detailTab = computed({
-  get: () => ['authorization', 'release', 'dependencies', 'changes', ...(isWorkbench.value ? ['configuration'] : [])].includes(String(route.query.tab)) ? String(route.query.tab) : 'authorization',
-  set: tab => { void router.replace({ query: { ...route.query, tab } }) },
-})
 const detailTabs = computed(() => [
   { id: 'authorization', name: authorizationTitle.value },
   ...(isWorkbench.value ? [{ id: 'configuration', name: '工作台配置' }] : []),
+  ...(assistant.value ? [{ id: 'configuration', name: '配置' }] : []),
   { id: 'release', name: isWorkbench.value ? '启停' : '启停与版本' },
   { id: 'dependencies', name: '接入与配套' },
   { id: 'changes', name: '变更记录' },
 ])
+const detailTab = computed({
+  get: () => detailTabs.value.find(tab => tab.id === route.query.tab)?.id ?? 'authorization',
+  set: tab => { void router.replace({ query: { ...route.query, tab } }) },
+})
 const configurationDirty = computed(() => isAdmin.value && !!workbench.value && (
   workbenchDraft.value.name !== workbench.value.name || workbenchDraft.value.description !== workbench.value.description
   || differentMembers(workbenchDraft.value.dependencyIds, workbench.value.dependencyIds ?? [])))
@@ -331,6 +340,7 @@ function saveActivation() {
         <template #actions>
           <RouterLink v-if="organization.canViewRuns && ['组织助理', '工作台', '模型'].includes(selected.type)" class="capability-link" :to="{ name: 'admin-usage', query: selected.type === '模型' ? { model: selected.id } : { target: selected.id } }">查看用量</RouterLink>
           <RouterLink v-if="organization.canViewRuns && isAdminRunLocation(route.query.returnTo)" class="capability-link" :to="route.query.returnTo">返回运行记录</RouterLink>
+          <RouterLink v-if="assistantConfigReturn" class="capability-link" :to="assistantConfigReturn">返回助理配置</RouterLink>
           <RouterLink v-if="developmentLink" class="capability-link" :to="developmentLink">
             前往工作门户配置 <ArrowUpRight :size="14" />
           </RouterLink>
@@ -341,7 +351,7 @@ function saveActivation() {
             查看规则试跑 <ArrowUpRight :size="14" />
           </RouterLink>
         </template>
-        <nav class="page-tabs" aria-label="能力详情分组">
+        <nav class="page-tabs" :class="{ 'assistant-detail-tabs': assistant }" aria-label="能力详情分组">
           <button class="page-tab" v-for="tab in detailTabs" :key="tab.id" type="button" :aria-pressed="detailTab === tab.id" @click="detailTab = tab.id">{{ tab.name }}</button>
         </nav>
       </PageHeader>
@@ -365,6 +375,7 @@ function saveActivation() {
       </dl>
 
       <div class="detail-grid page-body" :class="{ 'single-section': detailTab !== 'dependencies' }">
+        <AdminAssistantConfiguration v-if="detailTab === 'configuration' && assistant" :assistant="assistant" />
         <section v-if="detailTab === 'authorization'" class="panel detail-card personnel-card" aria-labelledby="capability-member-title">
           <h2 id="capability-member-title">{{ authorizationTitle }}</h2>
           <el-form v-if="isAdmin" label-position="top" @submit.prevent="savePersonnel">
@@ -630,6 +641,8 @@ function saveActivation() {
   .detail-grid { grid-template-columns: 1fr; }
 }
 @container (max-width: 460px) {
+  .assistant-detail-tabs { gap: 4px; }
+  .assistant-detail-tabs .page-tab { padding-inline: 4px; }
   .list-filters { width: 100%; }
   .list-filters .el-input { flex: 1; min-width: 135px; }
   .list-filters .el-select { width: 104px; }
@@ -637,5 +650,8 @@ function saveActivation() {
   .detail-overview > .detail-identity { grid-column: 1 / -1; }
   .detail-overview > div:nth-child(odd) { border-right: 0; }
   .detail-overview > div:nth-child(n+2) { border-top: 1px solid var(--line); }
+}
+@container (max-width: 350px) {
+  .assistant-detail-tabs { flex-wrap: wrap; row-gap: 0; }
 }
 </style>

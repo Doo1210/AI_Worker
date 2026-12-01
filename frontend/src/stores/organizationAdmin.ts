@@ -156,9 +156,9 @@ export const useOrganizationAdminStore = defineStore('organization-admin', () =>
     ...platform.resources.filter(item => item.scope === 'organization').map(item => ({ kind: 'resource' as const, item })),
   ])
   const usage = useAdminUsageStore()
-  usage.seed(platform.users, platform.assistants.filter(item => item.scope === 'organization'),
+  usage.seed(platform.users, platform.assistants.filter(item => item.scope === 'organization').map(item => activeConfiguration(item)),
     platform.workbenches.filter(item => item.status === 'active'),
-    platform.resources.filter(item => item.type === '模型' && item.scope === 'organization').slice(0, 4).map(item => item.id))
+    platform.resources.filter(item => item.type === '模型' && item.scope === 'organization').map(item => item.id))
   const connections = computed(() => platform.organizationConnections)
   const changes = computed(() => platform.organizationChanges)
   const roles = computed(() => platform.organizationRoles)

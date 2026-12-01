@@ -1,6 +1,7 @@
 import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { assistantCatalogSampleIds, makeAssistantCatalogRunSamples } from './assistantCatalogSample'
+import type { Assistant } from './platform'
 
 export type RunKind = 'assistant' | 'workbench'
 export type MeteringState = 'not-called' | 'uncollected' | 'unpriced' | 'priced'
@@ -82,11 +83,12 @@ export const useAdminUsageStore = defineStore('admin-usage', () => {
   try { saved = JSON.parse(localStorage.getItem(key) ?? '{}') } catch { /* Browser storage is optional. */ }
   const records = ref<AdminUsageRecord[]>(Array.isArray(saved.records) ? saved.records : [])
   const version = ref(saved.version ?? 0)
-  function seed(members: { id: string; status?: string }[], assistants: { id: string; allowedUserIds?: string[] }[], workbenches: { id: string }[], modelIds: string[]) {
+  function seed(members: { id: string; status?: string }[], assistants: Pick<Assistant, 'id' | 'allowedUserIds' | 'resourceIds'>[], workbenches: { id: string }[], modelIds: string[]) {
     if (version.value >= sampleVersion) return
     const base = Date.now()
     const activeMembers = members.filter(item => item.status !== 'disabled').slice(0, 8)
     const baselineAssistants = assistants.filter(item => !assistantCatalogSampleIds.has(item.id))
+    const baselineModels = modelIds.slice(0, 4)
     const savedIds = new Set(records.value.map(item => item.id))
     const samples: AdminUsageRecord[] = []
     const baselineDays = version.value < 2 ? 30 : 0
@@ -106,7 +108,7 @@ export const useAdminUsageStore = defineStore('admin-usage', () => {
           const failed = !access && (daysAgo + index * 2 + slot) % 11 === 0
           const processing = daysAgo === 0 && index === 0 && (slot === 2 || slot === 8)
           const blocked = failed && (daysAgo + slot) % 2 === 0
-          const modelId = wantsModel && !blocked ? modelIds[(daysAgo + index + Math.floor(slot / 2)) % modelIds.length] : undefined
+          const modelId = wantsModel && !blocked ? baselineModels[(daysAgo + index + Math.floor(slot / 2)) % baselineModels.length] : undefined
           const metering: MeteringState = !wantsModel || blocked ? 'not-called'
             : !modelId || processing || offset % 9 === 0 ? 'uncollected'
             : offset % 5 === 0 ? 'unpriced' : 'priced'

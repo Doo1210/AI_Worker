@@ -4,6 +4,7 @@ import { nextTick } from 'vue'
 import { capabilityExtensionCatalog, demoWorkbenchIds } from '@/assetAccess'
 import { usePlatformStore } from '@/stores/platform'
 import { capabilityResponsibilities, useOrganizationAdminStore } from '@/stores/organizationAdmin'
+import { activeCapabilityVersion, activeConfiguration } from '@/stores/organizationAdminData'
 import { useAdminRuntimeStore } from '@/stores/adminRuntime'
 import { useAdminOverviewStore } from '@/stores/adminOverview'
 import { hasMeasuredUsage, isWorkbenchAccess, meteringState, useAdminUsageStore, type AdminUsageRecord } from '@/stores/adminUsage'
@@ -39,6 +40,14 @@ assert.equal(get('demo-workbench-ticket-review').pairedId, 'sample-assistant-ser
 const catalogRuns = runtime.records.filter(item => item.id.startsWith('run-catalog-'))
 assert.equal(catalogRuns.length, 94)
 assert(catalogRuns.every(item => get(item.targetId).memberIds.includes(item.userId)))
+const configs = platform.assistants.filter(item => assistantCatalogSampleIds.has(item.id)).map(item => activeConfiguration(item))
+assert.equal(new Set(configs.map(item => item.instructions)).size, 12)
+assert(configs.every(item => item.instructions.includes('工作步骤') && item.resourceIds.every(id => get(id))))
+const deliveryConfig = configs.find(item => item.id === 'sample-assistant-project-delivery')!
+assert.deepEqual(new Set(deliveryConfig.resourceIds.map(id => get(id).type)), new Set(['模型', '技能', '工具', '知识']))
+const bilingualConfig = configs.find(item => item.id === 'sample-assistant-bilingual-reply')!
+assert.deepEqual(bilingualConfig.resourceIds.map(id => get(id).type), ['模型', '技能'])
+assert(catalogRuns.every(item => configs.find(config => config.id === item.targetId)?.resourceIds.includes(item.modelId ?? '')))
 
 assert(admin.testConnection(modelConnection, true))
 assert(!get('assistant-org-documents').ready, 'A failed model connection must invalidate its assistant dependents')
@@ -557,4 +566,39 @@ setActivePinia(createPinia())
 useOrganizationAdminStore()
 assert.equal(useAdminUsageStore().records.length, upgradedCount)
 assert.equal(usePlatformStore().assistants.filter(item => assistantCatalogSampleIds.has(item.id)).length, 12)
-console.log('Admin regression checks passed: dependency recovery, plugin lifecycle, credential isolation, role boundaries, workbench settings, versions, saved-data migration, assistant catalog samples, split run scopes and metering, and asset approvals.')
+
+const priorSamples = JSON.parse(storage.get(platformKey)!)
+priorSamples.assistantCatalogSampleVersion = 1
+const priorDelivery = priorSamples.assistants.find((item: { id: string }) => item.id === deliveryConfig.id)
+priorDelivery.instructions = '管理员已保存的自定义提示词'
+priorDelivery.resourceIds = ['model-deepseek', 'demo-knowledge-project-templates', 'demo-skill-project-handover']
+const priorBilingual = priorSamples.assistants.find((item: { id: string }) => item.id === bilingualConfig.id)
+priorBilingual.instructions = '保留编号、日期和专有名词，明确需要客户反馈的事项。'
+priorBilingual.resourceIds = ['model-deepseek']
+priorBilingual.availableVersions = ['1.0.0']
+priorBilingual.activeVersion = '1.0.0'
+priorBilingual.versionSnapshots = {
+  '1.0.0': { name: priorBilingual.name, description: priorBilingual.description, instructions: priorBilingual.instructions,
+    resourceIds: ['model-deepseek', 'demo-expanded-delivery-notice'] },
+}
+storage.set(platformKey, JSON.stringify(priorSamples))
+setActivePinia(createPinia())
+const configuredPlatform = usePlatformStore()
+const configuredAdmin = useOrganizationAdminStore()
+const configuredDelivery = configuredPlatform.assistants.find(item => item.id === deliveryConfig.id)!
+const configuredBilingual = configuredPlatform.assistants.find(item => item.id === bilingualConfig.id)!
+assert.equal(configuredDelivery.instructions, priorDelivery.instructions)
+assert.deepEqual(configuredDelivery.resourceIds, deliveryConfig.resourceIds)
+assert.deepEqual(configuredBilingual.resourceIds, ['model-deepseek'])
+assert.deepEqual(activeConfiguration(configuredBilingual).resourceIds, bilingualConfig.resourceIds)
+assert.equal(activeConfiguration(configuredBilingual).instructions, bilingualConfig.instructions)
+const configuredDraft = configuredPlatform.assistants.find(item => item.id === 'sample-assistant-process-instructions')!
+assert.equal(activeCapabilityVersion(configuredDraft), undefined)
+assert.match(activeConfiguration(configuredDraft).instructions, /检验点/)
+configuredBilingual.instructions = '下一版双语通知提示词'
+assert(configuredAdmin.publishCapability(configuredBilingual.id))
+assert.equal(activeConfiguration(configuredBilingual).instructions, bilingualConfig.instructions)
+assert(configuredAdmin.setCapabilityVersion(configuredBilingual.id, '1.1.0'))
+assert.equal(activeConfiguration(configuredBilingual).instructions, '下一版双语通知提示词')
+assert.deepEqual(activeConfiguration(configuredBilingual).resourceIds, ['model-deepseek'])
+console.log('Admin regression checks passed: dependency recovery, plugin lifecycle, credential isolation, role boundaries, workbench settings, versions, saved-data migration, assistant configurations, split run scopes and metering, and asset approvals.')
