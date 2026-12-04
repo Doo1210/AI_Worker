@@ -5,6 +5,7 @@ import {
   ArrowRight, BookOpen, Bot, Box, Cable, ChevronDown, CircleAlert, Download, FileText, FileUp, Layers, Lightbulb,
   LocateFixed, PanelLeftClose, PanelLeftOpen, Plus, Ruler, Save, Search, Send, Ship, SquareDashed, X, Zap,
 } from 'lucide-vue-next'
+import ComposerModelSelect from '@/components/ComposerModelSelect.vue'
 import WorkbenchAssistantSelect from '@/components/WorkbenchAssistantSelect.vue'
 import EtDrawingCanvas from '@/components/EtDrawingCanvas.vue'
 import EidDeckCanvas from '@/components/EidDeckCanvas.vue'
@@ -13,18 +14,21 @@ import {
   eidKinds, eidModes, eidRequiresSupply, eidRoomArea, eidSupplyOptions, eidSystems, eidUnbound, makeEidLayout, runEidCheck,
   type EidElement, type EidFinding, type EidKind, type EidLayout, type EidMode, type EidPoint, type EidSelection, type EidSystem,
 } from '@/stores/eidWorkbench'
-import { makeId } from '@/stores/platform'
+import { makeId, usePlatformStore, type ComposerModel } from '@/stores/platform'
 import { EID_WORKBENCH_ID } from '@/stores/workbenchScenarios'
+import { useWorkbenchAssistant } from '@/workbenchAssistant'
 import { recordWorkbenchOperation } from '@/workbenchUsage'
 
 const props = defineProps<{ userId: string; pageTitle: string }>()
+const platform = usePlatformStore()
+const { assistant } = useWorkbenchAssistant()
 const systems = [{ id: 'primary', icon: Zap }, { id: 'secondary', icon: Cable }, { id: 'lighting', icon: Lightbulb }] as const
 const layerOptions = { drawing: '船体底图', rooms: '舱室', elements: '元件', connections: '配电连接' } as const
 const panels = [{ id: 'details', label: '详情', icon: FileText }, { id: 'unbound', label: '未绑定配电', icon: Cable }] as const
 const checkTopics = { binding: '配电绑定检查', capacity: '负载容量检查', coverage: '灯具布置检查' } as const
 type CheckTopic = keyof typeof checkTopics
 type EidMeasure = 'point' | 'room'
-interface ChatTurn { id: string; question: string; answer: string; scope: string; topic?: CheckTopic; system: EidSystem; items: EidFinding[] }
+interface ChatTurn { id: string; question: string; answer: string; scope: string; topic?: CheckTopic; system: EidSystem; items: EidFinding[]; model?: ComposerModel }
 const storageKey = `ai-worker-eid-workbench:${props.userId}`
 const copyLayout = (data: EidLayout): EidLayout => JSON.parse(JSON.stringify(data))
 
@@ -79,6 +83,7 @@ const addOpen = ref(false)
 const kinds = computed<EidKind[]>(() => system.value === 'lighting' ? ['light'] : system.value === 'secondary' ? ['box', 'load'] : ['board', 'box', 'load'])
 const elementForm = reactive<{ name: string; kind: EidKind; kw: number }>({ name: '', kind: 'load', kw: 1 })
 const question = ref('')
+const composerModelId = ref('')
 const assistantOpen = ref(false)
 const chat = ref<ChatTurn[]>([])
 const chatInput = ref<HTMLInputElement>()
@@ -249,12 +254,12 @@ async function addChat(turn: Omit<ChatTurn, 'id'>) {
   chatInput.value?.focus({ preventScroll: true })
 }
 
-function inspect(topic: CheckTopic, text: string = checkTopics[topic]) {
+function inspect(topic: CheckTopic, text: string = checkTopics[topic], model?: ComposerModel) {
   const roomScope = selection.value.type === 'room' ? room.value : undefined
   const checkSystem = topic === 'coverage' ? 'lighting' : system.value
   const items = runEidCheck(topic, scopedDecks.value, checkSystem, roomScope?.id)
   void addChat({
-    question: text, topic, system: checkSystem, items,
+    question: text, topic, system: checkSystem, items, model,
     scope: [selection.value.type === 'ship' ? '全船' : deck.value.name, roomScope?.name, eidSystems[checkSystem]].filter(Boolean).join(' / '),
     answer: items.length ? `${checkTopics[topic]}发现 ${items.length} 项。点击问题可定位到对应对象。` : `${checkTopics[topic]}已完成，当前范围内未发现问题。`,
   })
@@ -264,13 +269,14 @@ function inspect(topic: CheckTopic, text: string = checkTopics[topic]) {
 function ask() {
   const text = question.value.trim()
   if (!text) return
+  const model = platform.resolveComposerModel(assistant.value, composerModelId.value)
   const previous = [...chat.value].reverse().find(turn => turn.topic)?.topic
-  if (/绑定|未接|供电/.test(text)) inspect('binding', text)
-  else if (/负载|功率|容量/.test(text)) inspect('capacity', text)
-  else if (/照明|灯具|照度/.test(text)) inspect('coverage', text)
-  else if (/配电/.test(text)) inspect('binding', text)
-  else if (previous && /再查|再看|详细|还有|继续/.test(text)) inspect(previous, text)
-  else void addChat({ question: text, answer: '可以检查配电绑定、负载容量或灯具布置。请选择甲板或舱室，再描述要检查的内容。', scope: context.value, system: system.value, items: [] })
+  if (/绑定|未接|供电/.test(text)) inspect('binding', text, model)
+  else if (/负载|功率|容量/.test(text)) inspect('capacity', text, model)
+  else if (/照明|灯具|照度/.test(text)) inspect('coverage', text, model)
+  else if (/配电/.test(text)) inspect('binding', text, model)
+  else if (previous && /再查|再看|详细|还有|继续/.test(text)) inspect(previous, text, model)
+  else void addChat({ question: text, answer: '可以检查配电绑定、负载容量或灯具布置。请选择甲板或舱室，再描述要检查的内容。', scope: context.value, system: system.value, items: [], model })
 }
 
 function locateFinding(finding: EidFinding, targetSystem: EidSystem) {
@@ -448,14 +454,20 @@ function exportList() {
         <p v-if="!chat.length" class="eid-chat-empty">可以询问当前图纸中的配电绑定、负载容量和灯具布置。</p>
         <div v-for="turn in chat" :key="turn.id" class="eid-chat-turn">
           <p class="eid-chat-user">{{ turn.question }}</p>
-          <div class="eid-chat-answer"><small>{{ turn.scope }}</small><p>{{ turn.answer }}</p>
+          <div class="eid-chat-answer"><small>{{ turn.scope }}<span v-if="turn.model" class="eid-chat-model"> · {{ turn.model.name }}</span></small><p>{{ turn.answer }}</p>
             <button v-for="finding in turn.items" :key="finding.id" type="button" class="eid-object-row" @click="locateFinding(finding, turn.system)"><CircleAlert :size="15" aria-hidden="true" /><span><strong>{{ finding.title }}</strong><small>{{ finding.detail }}</small></span><LocateFixed :size="14" aria-hidden="true" /></button>
           </div>
         </div>
       </div>
       <div class="eid-assistant-composer">
         <div class="eid-quick-checks"><button v-for="(label, id) in checkTopics" :key="id" type="button" class="eid-button" @click="inspect(id)">{{ label }}</button></div>
-        <form class="eid-question" @submit.prevent="ask"><input ref="chatInput" v-model="question" aria-label="向机器人助手提问" maxlength="160" placeholder="询问当前图纸…" /><button type="submit" :disabled="!question.trim()" aria-label="发送设计问题"><Send :size="16" aria-hidden="true" /></button></form>
+        <form class="eid-question" @submit.prevent="ask">
+          <input ref="chatInput" v-model="question" aria-label="向机器人助手提问" maxlength="160" placeholder="询问当前图纸…" />
+          <div class="eid-question-actions">
+            <ComposerModelSelect v-model="composerModelId" :assistant="assistant" />
+            <button type="submit" :disabled="!question.trim()" aria-label="发送设计问题"><Send :size="16" aria-hidden="true" /></button>
+          </div>
+        </form>
       </div>
     </section>
 

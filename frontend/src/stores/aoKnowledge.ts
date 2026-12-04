@@ -1,4 +1,5 @@
 import { aoReferences, type AoDocument, type AoOperation, type AoReference } from './aoWorkbench'
+import type { ComposerModel } from './platform'
 
 export const aoKnowledgeModes = { quick: '快速问答', reasoning: '智能推理', wiki: '维基问答' } as const
 export type AoKnowledgeMode = keyof typeof aoKnowledgeModes
@@ -14,12 +15,14 @@ export interface AoKnowledgeTurn extends AoKnowledgeAnswer {
   id: string
   question: string
   mode: AoKnowledgeMode
+  model?: ComposerModel
 }
 
 export interface AoKnowledgeConversation {
   id: string
   title: string
   turns: AoKnowledgeTurn[]
+  modelId?: string
 }
 
 export const aoKnowledgePrompts = [

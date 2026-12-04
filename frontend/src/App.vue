@@ -56,7 +56,6 @@ const adminNavigation = [
   { id: 'capabilities', name: '能力与资源', items: [
     { name: adminCatalogs['admin-workbenches'].title, path: '/admin/workbenches', icon: LayoutGrid, route: 'admin-workbenches' },
     { name: adminCatalogs['admin-assistants'].title, path: '/admin/assistants', icon: Sparkles, route: 'admin-assistants' },
-    { name: adminCatalogs['admin-employees'].title, path: '/admin/employees', icon: Bot, route: 'admin-employees' },
     { name: adminCatalogs['admin-resources'].title, path: '/admin/resources', icon: Boxes, route: 'admin-resources' },
     { name: '资产申请', path: '/admin/asset-requests', icon: ClipboardList, route: 'admin-asset-requests' },
   ] },

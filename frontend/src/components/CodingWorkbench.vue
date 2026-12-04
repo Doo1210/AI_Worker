@@ -7,6 +7,7 @@ import {
 } from 'lucide-vue-next'
 import { ElMessage } from 'element-plus'
 import CodingEditor from '@/components/CodingEditor.vue'
+import ComposerModelSelect from '@/components/ComposerModelSelect.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import WorkbenchAssistantSelect from '@/components/WorkbenchAssistantSelect.vue'
 import {
@@ -48,6 +49,10 @@ const canWrite = computed(() => directory.value?.canWrite === true)
 const isSample = computed(() => !!directory.value && !directory.value.spaceId
   && directory.value.folderId === codingSampleFolderId(props.userId))
 const state = ref(readCodingWorkspace(props.userId, binding.value))
+const composerModelId = computed({
+  get: () => state.value.modelId ?? '',
+  set: (id: string) => { state.value.modelId = id || undefined },
+})
 const projectFiles = computed(() => directory.value ? codingFilesIn(directory.value) : new Map())
 const files = computed<Record<string, string>>(() => Object.fromEntries([...projectFiles.value].map(([path, file]) => [path, file.content])))
 const folderPaths = computed(() => {
@@ -302,6 +307,7 @@ function askAssistant(text = question.value) {
   const contextPath = reference.value?.path || activePath.value
   const concernsInventorySearch = /库存搜索|库存筛选|搜索词|匹配|sku|searchInventory|空格/i.test(request)
   const selectedMode = mode.value
+  const model = platform.resolveComposerModel(assistant.value, composerModelId.value)
   const patch = isSample.value && canWrite.value && selectedMode === 'edit' && concernsInventorySearch ? suggestInventoryPatch(openFiles.value[inventoryPath] ?? '') : undefined
   let answer: string
   if (!isSample.value) answer = reference.value
@@ -318,7 +324,7 @@ function askAssistant(text = question.value) {
   else if (concernsInventorySearch || contextPath === inventoryPath) answer = 'searchInventory 接收库存列表和搜索词，返回匹配的商品。可以运行规则检查，核对当前版本是否支持大小写、首尾空格和 SKU。'
   else if (contextPath === inventoryTestPath) answer = '这个文件描述三类库存搜索用例，分别覆盖名称大小写、首尾空格和 SKU。'
   else answer = `已带入 ${contextPath || '库存巡检控制台'} 的上下文。当前资料涵盖库存字段、筛选函数、补货阈值和检查用例。`
-  state.value.turns.push({ id: makeId('coding-turn'), mode: selectedMode, assistant: assistant.value?.name ?? '编程助理', path: contextPath, question: request, answer, reference: reference.value, patch })
+  state.value.turns.push({ id: makeId('coding-turn'), mode: selectedMode, assistant: assistant.value?.name ?? '编程助理', model, path: contextPath, question: request, answer, reference: reference.value, patch })
   question.value = ''
   reference.value = undefined
   recordWorkbenchOperation(CODING_WORKBENCH_ID, '编程助理问答')
@@ -474,7 +480,7 @@ function runChecks() {
               </template>
               <article v-for="turn in state.turns" :key="turn.id" class="coding-turn">
                 <div class="coding-user-message"><p>{{ turn.question }}</p><small v-if="turn.reference" :title="turn.reference.text">{{ referenceLabel(turn.reference) }}</small><small v-else-if="turn.path">{{ turn.path }}</small></div>
-                <div class="coding-reply"><strong>{{ turn.assistant }}</strong><span>{{ codingModes[turn.mode] }}</span><p>{{ turn.answer }}</p></div>
+                <div class="coding-reply"><strong>{{ turn.assistant }}</strong><span>{{ codingModes[turn.mode] }}</span><span v-if="turn.model" class="coding-reply-model">{{ turn.model.name }}</span><p>{{ turn.answer }}</p></div>
                 <button v-if="turn.patch" type="button" class="coding-patch-card" @click="openReview(turn.id)"><GitCompareArrows :size="17" aria-hidden="true" /><span><strong>{{ codingFileName(turn.patch.path) }}</strong><small>{{ { pending: '审阅差异', applied: '已应用', discarded: '已忽略' }[turn.patch.status] }}</small></span><ChevronRight :size="15" aria-hidden="true" /></button>
               </article>
             </div>
@@ -482,7 +488,11 @@ function runChecks() {
               <div v-if="reference" class="coding-reference" :title="reference.text"><Paperclip :size="13" aria-hidden="true" /><span>{{ referenceLabel(reference) }}</span><button type="button" class="coding-icon-button" aria-label="移除代码引用" @click="reference = undefined"><X :size="13" aria-hidden="true" /></button></div>
               <div v-else-if="activePath" class="coding-composer-context" :title="activePath"><Files :size="13" aria-hidden="true" /><span>{{ activePath }}</span></div>
               <textarea ref="composer" v-model="question" rows="3" maxlength="1200" aria-label="输入编程问题" placeholder="说明你想了解或修改的内容…" @keydown.enter="composerShortcut"></textarea>
-              <div class="coding-composer-actions"><select v-model="mode" aria-label="编程助理模式"><option v-for="(label, id) in codingModes" :key="id" :value="id">{{ label }}</option></select><button class="coding-button coding-primary" type="submit" :disabled="!question.trim()" aria-label="发送编程问题"><ArrowUp :size="17" aria-hidden="true" /></button></div>
+              <div class="coding-composer-actions">
+                <select v-model="mode" aria-label="编程助理模式"><option v-for="(label, id) in codingModes" :key="id" :value="id">{{ label }}</option></select>
+                <ComposerModelSelect v-model="composerModelId" :assistant="assistant" />
+                <button class="coding-button coding-primary" type="submit" :disabled="!question.trim()" aria-label="发送编程问题"><ArrowUp :size="17" aria-hidden="true" /></button>
+              </div>
             </form>
           </aside>
         </div>

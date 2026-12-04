@@ -1,3 +1,5 @@
+import type { ComposerModel } from './platform'
+
 export const codingProjectName = '库存巡检控制台'
 export const inventoryPath = 'src/inventory.ts'
 export const inventoryTestPath = 'tests/inventory.test.ts'
@@ -88,6 +90,7 @@ export interface CodingTurn {
   answer: string
   mode: CodingMode
   assistant: string
+  model?: ComposerModel
   path: string
   reference?: CodingReference
   patch?: CodingPatch

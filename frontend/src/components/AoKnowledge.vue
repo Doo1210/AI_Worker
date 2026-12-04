@@ -2,14 +2,18 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ArrowDownLeft, ArrowUp, AtSign, BookOpen, Check, ChevronRight, Copy, FileText, History, MessageCircle, Plus, RefreshCw, Search, Sparkles } from 'lucide-vue-next'
 import { ElMessage } from 'element-plus'
+import ComposerModelSelect from '@/components/ComposerModelSelect.vue'
 import { answerAoKnowledge, aoKnowledgeModes, aoKnowledgePrompts, aoKnowledgeSources, type AoKnowledgeConversation, type AoKnowledgeMode } from '@/stores/aoKnowledge'
 import type { AoDocument, AoOperation, AoReference } from '@/stores/aoWorkbench'
-import { makeId } from '@/stores/platform'
+import { makeId, usePlatformStore } from '@/stores/platform'
 import { AO_WORKBENCH_ID } from '@/stores/workbenchScenarios'
+import { useWorkbenchAssistant } from '@/workbenchAssistant'
 import { recordWorkbenchOperation } from '@/workbenchUsage'
 
 const props = defineProps<{ userId: string; document: AoDocument; operation?: AoOperation; startWithAo?: boolean }>()
 const emit = defineEmits<{ preview: [reference: AoReference] }>()
+const platform = usePlatformStore()
+const { assistant } = useWorkbenchAssistant()
 const storageKey = `ai-worker-ao-knowledge:${props.userId}`
 const storeError = ref(false)
 const modeDescriptions: Record<AoKnowledgeMode, string> = {
@@ -41,6 +45,14 @@ const saved = loadHistory()
 const conversations = ref(saved.conversations)
 const activeId = ref(props.startWithAo ? '' : saved.activeId ?? '')
 const activeConversation = computed(() => conversations.value.find(item => item.id === activeId.value))
+const draftModelId = ref('')
+const composerModelId = computed({
+  get: () => activeConversation.value ? activeConversation.value.modelId ?? '' : draftModelId.value,
+  set: (id: string) => {
+    if (activeConversation.value) activeConversation.value.modelId = id || undefined
+    else draftModelId.value = id
+  },
+})
 const question = ref('')
 const mode = ref<AoKnowledgeMode>(activeConversation.value?.turns.at(-1)?.mode ?? 'quick')
 const withAo = ref(!!props.startWithAo || activeConversation.value?.turns.at(-1)?.context === props.document.id)
@@ -90,6 +102,7 @@ watch([conversations, activeId], () => {
 
 async function selectConversation(item?: AoKnowledgeConversation) {
   activeId.value = item?.id ?? ''
+  draftModelId.value = ''
   if (item) {
     const last = item.turns.at(-1)
     mode.value = last?.mode ?? 'quick'
@@ -119,15 +132,17 @@ async function sendQuestion() {
     operation: withAo.value ? props.operation : undefined,
     previous: current?.turns.at(-1),
   })
-  const turn = { id: makeId('ao-answer'), question: text, mode: mode.value, ...result }
+  const model = platform.resolveComposerModel(assistant.value, composerModelId.value)
+  const turn = { id: makeId('ao-answer'), question: text, mode: mode.value, model, ...result }
   if (current) {
     current.turns.push(turn)
     const index = conversations.value.indexOf(current)
     if (index > 0) conversations.value.unshift(...conversations.value.splice(index, 1))
   } else {
     const id = makeId('ao-knowledge')
-    conversations.value.unshift({ id, title: text, turns: [turn] })
+    conversations.value.unshift({ id, title: text, modelId: draftModelId.value || undefined, turns: [turn] })
     activeId.value = id
+    draftModelId.value = ''
   }
   question.value = ''
   recordWorkbenchOperation(AO_WORKBENCH_ID, '工艺知识问答')
@@ -203,7 +218,7 @@ async function copyAnswer(id: string, text: string, checks: string[]) {
             <div class="ao-chat-reply">
               <div class="ao-chat-avatar"><MessageCircle :size="16" aria-hidden="true" /></div>
               <div class="ao-chat-answer">
-                <div class="ao-chat-byline"><strong>工艺知识助理</strong><small>{{ aoKnowledgeModes[turn.mode] }}</small><span v-if="turn.context" class="ao-badge">{{ turn.context }}</span></div>
+                <div class="ao-chat-byline"><strong>工艺知识助理</strong><small>{{ aoKnowledgeModes[turn.mode] }}</small><small v-if="turn.model" class="ao-chat-model">{{ turn.model.name }}</small><span v-if="turn.context" class="ao-badge">{{ turn.context }}</span></div>
                 <p>{{ turn.text }}</p>
                 <ul v-if="turn.checks.length"><li v-for="check in turn.checks" :key="check">{{ check }}</li></ul>
                 <button v-if="turn.source" class="ao-chat-citation" type="button" @click="emit('preview', turn.source)"><FileText :size="15" aria-hidden="true" /><span><strong>{{ turn.source.title }}</strong><small>{{ turn.source.id }} · {{ turn.source.section }}</small></span><ChevronRight :size="15" aria-hidden="true" /></button>
@@ -224,7 +239,8 @@ async function copyAnswer(id: string, text: string, checks: string[]) {
           <div class="ao-chat-compose-actions">
             <label class="ao-chat-select"><Sparkles :size="14" aria-hidden="true" /><select v-model="mode" aria-label="问答模式"><option v-for="(label, id) in aoKnowledgeModes" :key="id" :value="id">{{ label }}</option></select></label>
             <button class="ao-icon ao-chat-context" type="button" aria-label="带入当前 AO" :aria-pressed="withAo" :title="withAo ? '移除当前 AO' : '带入当前 AO'" @click="withAo = !withAo"><AtSign :size="17" aria-hidden="true" /></button>
-            <label class="ao-chat-select ao-chat-scope"><BookOpen :size="14" aria-hidden="true" /><select v-model="scope" aria-label="知识库范围"><option value="">全部资料</option><option v-for="kind in sourceKinds" :key="kind" :value="kind">{{ kind }}</option></select></label>
+            <label class="ao-chat-select"><BookOpen :size="14" aria-hidden="true" /><select v-model="scope" aria-label="知识库范围"><option value="">全部资料</option><option v-for="kind in sourceKinds" :key="kind" :value="kind">{{ kind }}</option></select></label>
+            <ComposerModelSelect v-model="composerModelId" :assistant="assistant" />
             <button class="ao-chat-send" type="submit" :disabled="!question.trim()" aria-label="发送" title="发送"><ArrowUp :size="18" aria-hidden="true" /></button>
           </div>
           <div v-if="withAo" class="ao-chat-context-name">{{ document.id }} · {{ document.title }}</div>

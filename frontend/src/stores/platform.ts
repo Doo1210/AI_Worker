@@ -70,6 +70,7 @@ export interface Message {
   artifactContent?: string
   automationTaskId?: string
   automationRequest?: string
+  model?: ComposerModel
 }
 
 type AutomationReply = Pick<Message, 'text' | 'automationTaskId' | 'automationRequest'>
@@ -92,6 +93,7 @@ export interface Conversation {
   readonly assistantId: string
   readonly directory?: WorkspaceDirectory
   readonly etDrawing?: EtDrawingContext
+  modelId?: string
   archived?: boolean
   messages: Message[]
   createdAt: string
@@ -137,6 +139,8 @@ export interface Resource extends OrganizationCapabilityFields {
   allowedUserIds: string[]
   status: '可用' | '未连接' | '停用'
 }
+
+export type ComposerModel = Pick<Resource, 'id' | 'name'>
 
 export interface Employee extends OrganizationCapabilityFields {
   id: string
@@ -585,6 +589,16 @@ export const usePlatformStore = defineStore('platform', () => {
       return item.scope === 'organization' && item.status === '可用' && !isReady(item.id)
         ? { ...resource, status: '未连接' as const } : resource
     }))
+  const availableComposerModels = computed(() => visibleResources.value.filter(item => item.type === '模型' && item.status === '可用'))
+
+  function resolveComposerModel(assistant?: Assistant, modelId?: string): ComposerModel | undefined {
+    const ordered = availableComposerModels.value
+    const model = ordered.find(item => item.id === modelId)
+      ?? assistant?.resourceIds.map(id => ordered.find(item => item.id === id)).find(item => item !== undefined)
+      ?? ordered[0]
+    return model && { id: model.id, name: model.name }
+  }
+
   const personalConversations = computed(() => orderConversationsByActivity(state.conversations.filter(item => item.userId === currentUser.value.id)))
   const visibleEmployees = computed(() => state.employees
     .filter(item => item.status === 'published'
@@ -904,6 +918,13 @@ export const usePlatformStore = defineStore('platform', () => {
     return true
   }
 
+  function setConversationModel(id: string, modelId: string) {
+    const conversation = personalConversations.value.find(item => item.id === id)
+    if (!conversation || conversation.archived || pendingConversations.has(id)) return
+    if (modelId && !availableComposerModels.value.some(item => item.id === modelId)) return
+    conversation.modelId = modelId || undefined
+  }
+
   async function sendConversationMessage(
     id: string, text: string, references: string[] = [], automationReply?: () => AutomationReply,
   ) {
@@ -922,12 +943,16 @@ export const usePlatformStore = defineStore('platform', () => {
       throw new Error('助理依赖尚未就绪：' + reason)
     }
     const allowedFiles = directory.files.filter(file => references.includes(file.id))
-    const resources = visibleResources.value.filter(item => item.status === '可用' && assistant.resourceIds.includes(item.id))
+    const model = automationReply ? undefined : resolveComposerModel(assistant, conversation.modelId)
+    const resourceNames = visibleResources.value
+      .filter(item => item.type !== '模型' && item.status === '可用' && assistant.resourceIds.includes(item.id))
+      .map(resource => resource.name)
+    if (model) resourceNames.unshift(model.name)
     const officeDocument = automationReply ? undefined : conversation.etDrawing
       ? draftEtDrawingReply(content, conversation.etDrawing) : draftOfficeDocument(content, allowedFiles)
     const reply = automationReply ? undefined
       : officeDocument ?? draftReply(content, assistant.id === 'default' ? '我' : assistant.name,
-        allowedFiles.map(file => file.name), resources.map(resource => resource.name))
+        allowedFiles.map(file => file.name), resourceNames)
     pendingConversations.add(id)
     conversation.messages.push(newMessage('user', content, { references: allowedFiles.map(file => file.id) }))
     if (conversation.title === '新建会话') conversation.title = content.replace(/\s+/g, ' ').slice(0, 24)
@@ -941,11 +966,12 @@ export const usePlatformStore = defineStore('platform', () => {
       } else if (reply) {
         conversation.messages.push(newMessage('assistant', reply.text, {
           artifactName: reply.artifactName,
+          model,
           ...(officeDocument ? { artifactContent: officeDocument.artifactContent, references: allowedFiles.map(file => file.id) } : {}),
         }))
       }
       conversation.updatedAt = nowIso()
-      if (assistant.scope === 'organization') useAdminUsageStore().record({ userId: conversation.userId, targetId: assistant.id, kind: 'assistant', operation: '助理请求', status: '成功', modelId: resources.find(item => item.type === '模型')?.id, metering: 'uncollected', inputTokens: 0, outputTokens: 0, priced: false, source: '原型操作', note: '已记录模拟回复；Token 未接入真实计量。' })
+      if (assistant.scope === 'organization') useAdminUsageStore().record({ userId: conversation.userId, targetId: assistant.id, kind: 'assistant', operation: '助理请求', status: '成功', modelId: model?.id, metering: automationReply ? 'not-called' : 'uncollected', inputTokens: 0, outputTokens: 0, priced: false, source: '原型操作', note: '已记录模拟回复；Token 未接入真实计量。' })
     } finally {
       pendingConversations.delete(id)
     }
@@ -1105,13 +1131,13 @@ export const usePlatformStore = defineStore('platform', () => {
   return {
     ...toRefs(state), currentUser, myAssistants, sharedAssistants, organizationAssistants,
     visibleAssistants, myFiles, myFolders,
-    visibleResources, personalConversations, visibleEmployees, employeeThreads, myTasks, visibleWorkbenches,
+    visibleResources, availableComposerModels, resolveComposerModel, personalConversations, visibleEmployees, employeeThreads, myTasks, visibleWorkbenches,
     openableWorkbenches, workbenchNavigationItems, workbenchCatalogItems, rememberWorkbenchShortcut,
     setCurrentUser, savePersonalResource, assistantResourceBindings, copySharedAssistant, savePersonalAssistant, saveOrganizationAssistant,
     createWorkspaceFolder, renameWorkspaceEntry, moveWorkspaceEntry, deleteWorkspaceEntry, workspaceDirectoryHasName,
     canUseEtDrawingContext, prepareEtDrawingConversation, getEtDrawingLaunch,
     resolveConversationDirectory, writeWorkspaceTextFile, importWorkspaceTextProject,
-    createConversation, setConversationArchived, sendConversationMessage, saveMessageFile,
+    createConversation, setConversationArchived, setConversationModel, sendConversationMessage, saveMessageFile,
     startEmployeeThread, sendEmployeeMessage, assignEmployeeTask, supplementEmployeeTask, advanceEmployeeTask,
   }
 })

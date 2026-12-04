@@ -16,6 +16,7 @@ export interface CodingWorkspaceState {
   tabs: string[]
   activePath: string
   turns: CodingTurn[]
+  modelId?: string
 }
 
 type Platform = ReturnType<typeof usePlatformStore>

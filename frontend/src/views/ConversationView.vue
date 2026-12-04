@@ -9,6 +9,7 @@ import { usePersonalAutomationsStore } from '@/stores/personalAutomations'
 import { etWorkspaceId, useSharedWorkspacesStore } from '@/stores/sharedWorkspaces'
 import { conversationDirectoryDisplay, personalFilesName, sharedSpacesName, type DirectoryFolder } from '@/workspaceDirectory'
 import { automationChatExample, isAutomationRequest, parseAutomationRequest } from '@/automationChatRequest'
+import ComposerModelSelect from '@/components/ComposerModelSelect.vue'
 import ConversationArtifactDialog from '@/components/ConversationArtifactDialog.vue'
 import ConversationMarkdown from '@/components/ConversationMarkdown.vue'
 import ConversationRightSidebar, { type SidebarLayout, type SidebarTab } from '@/components/ConversationRightSidebar.vue'
@@ -19,6 +20,7 @@ const shared = useSharedWorkspacesStore()
 const route = useRoute()
 const router = useRouter()
 const selectedAssistant = ref('default')
+const draftModelId = ref('')
 const directoryKey = (spaceId?: string, folderId?: string) => JSON.stringify([spaceId, folderId])
 const selectedDirectoryKey = ref(directoryKey())
 const draft = ref('')
@@ -45,6 +47,13 @@ const sidebarCache = new Map<string, SidebarLayout>()
 
 const requestedConversation = computed(() => typeof route.params.id === 'string' ? route.params.id : '')
 const conversation = computed(() => platform.personalConversations.find((item) => item.id === requestedConversation.value))
+const composerModelId = computed({
+  get: () => conversation.value ? conversation.value.modelId ?? '' : draftModelId.value,
+  set: (id: string) => {
+    if (conversation.value) platform.setConversationModel(conversation.value.id, id)
+    else draftModelId.value = id
+  },
+})
 const etDrawingLaunchId = computed(() => !requestedConversation.value && typeof route.query.etDrawing === 'string' ? route.query.etDrawing : undefined)
 const drawingDraft = computed(() => etDrawingLaunchId.value ? platform.getEtDrawingLaunch(etDrawingLaunchId.value) : undefined)
 const boundDrawing = computed(() => conversation.value?.etDrawing)
@@ -237,11 +246,13 @@ watch(selectedDirectoryKey, () => {
 
 watch(() => platform.currentUser.id, () => {
   draft.value = ''
+  draftModelId.value = ''
   attachedIds.value = []
 })
 
 watch(requestedConversation, () => {
   draft.value = ''
+  draftModelId.value = ''
   attachedIds.value = []
   artifactOpen.value = false
   artifactId.value = ''
@@ -409,6 +420,7 @@ async function send() {
     ElMessage.warning('会话绑定已失效，请检查助理、工作目录和引用上下文')
     return
   }
+  if (!conversation.value && draftModelId.value) platform.setConversationModel(id, draftModelId.value)
   pendingId.value = id
   followingTail.value = true
   closeReferences()
@@ -511,6 +523,7 @@ function openArtifact(messageId: string) {
               <button type="button" :aria-label="message.role === 'user' ? '复制消息' : '复制回复'" title="复制" @click="copyMessage(message.text)">
                 <Copy :size="15" aria-hidden="true" />
               </button>
+              <span v-if="message.model" class="message-model" :title="message.model.name">{{ message.model.name }}</span>
               <time :datetime="message.createdAt">{{ messageTime(message.createdAt) }}</time>
             </div>
           </article>
@@ -596,6 +609,7 @@ function openArtifact(messageId: string) {
                   </template>
                 </div>
               </el-popover>
+              <ComposerModelSelect v-model="composerModelId" :assistant="activeAssistant" :disabled="!!pendingId || !!bindingIssue" />
               <button type="submit" class="send-button" aria-label="发送消息" :aria-busy="!!pendingId"
                 :disabled="!draft.trim() || !!pendingId || !!bindingIssue">
                 <component :is="pendingId ? LoaderCircle : ArrowUp" :size="18" aria-hidden="true" />
@@ -715,7 +729,9 @@ function openArtifact(messageId: string) {
 }
 .conversation-page:not(.with-thread) textarea { min-height: 57px; }
 .composer textarea::placeholder { color: var(--muted); }
-.composer-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 9px; }
+.composer-toolbar { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
+.composer-toolbar .send-button { margin-inline-start: auto; }
+.message-model { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attach-button, .send-button, .latest-button { display: grid; flex: none; place-items: center; border: 0; border-radius: 50%; }
 .attach-button { width: 30px; height: 30px; background: var(--surface-muted); color: var(--text); }
 .attach-button:is(:hover, [aria-expanded='true']) { background: var(--surface-hover); }

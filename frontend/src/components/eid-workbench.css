@@ -147,10 +147,18 @@
 .eid-assistant-composer { display: grid; gap: 6px; flex: none; padding: 6px 10px 9px; border-top: 1px solid var(--eid-line); }
 .eid-quick-checks { display: flex; flex-wrap: wrap; gap: 4px; }
 .eid-quick-checks .eid-button { min-height: 26px; padding-inline: 6px; }
-.eid-question { display: flex; align-items: center; padding: 3px; border: 1px solid #466084; border-radius: 6px; background: #111e31; }
+.eid-question { display: grid; gap: 3px; padding: 4px; border: 1px solid #466084; border-radius: 6px; background: #111e31; }
 .eid-question:focus-within { border-color: #8aaff0; }
 .eid-question input { width: 100%; min-width: 0; padding: 5px; border: 0; outline: 0; background: transparent; color: var(--eid-ink); font-size: 12px; }
 .eid-question input::placeholder { color: var(--eid-muted); }
+.eid-question-actions { display: flex; justify-content: space-between; align-items: center; gap: 5px; }
+.eid-question-actions .composer-model-select {
+  --composer-model-background: #192a44;
+  --composer-model-border: #466084;
+  --composer-model-color: #dbe8ff;
+  --composer-model-focus: #8aaff0;
+  --composer-model-height: 26px;
+}
 .eid-question button { flex: none; display: grid; place-items: center; width: 27px; height: 27px; padding: 0; border: 0; border-radius: 4px; background: #325fa3; color: #e7efff; }
 .eid-question button:disabled { opacity: .5; }
 .eid-dialog-actions { justify-content: end; padding-top: 5px; }
