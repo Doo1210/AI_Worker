@@ -1,1 +1,0 @@
-import{_ as s,ai as n,L as d}from"./index-BiCfqjcz.js";function c(){const e=s(),u=n();function i(r,o=""){return d({get:()=>typeof e.query[r]=="string"?String(e.query[r]):o,set:t=>{u.replace({query:{...e.query,[r]:t&&t!==o?t:void 0,page:void 0}})}})}return{field:i}}export{c as u};
