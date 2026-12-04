@@ -45,7 +45,6 @@
 .admin-mode {
   --admin-control-border: #bac8e9;
   --admin-header-surface: #f6f7f9;
-  --sidebar-width: 224px;
 }
 .admin-mode .shell-header {
   --font-ui: 'Host Grotesk Variable', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
